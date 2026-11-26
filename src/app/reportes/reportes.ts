@@ -125,7 +125,7 @@ interface MetodoPagoCard {
             <div class="kpi-icon"><mat-icon>receipt_long</mat-icon></div>
             <div class="kpi-info">
               <span class="kpi-label">Total egresos</span>
-              <span class="kpi-value">{{ (d.totalGastos || 0) + (d.totalSueldos || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
+              <span class="kpi-value">{{ (d.totalGastos || 0) + (d.totalSueldos || 0) + (d.comprasMercancia || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
             </div>
           </div>
           <div class="kpi-card accent-green">
@@ -143,6 +143,65 @@ interface MetodoPagoCard {
             </div>
           </div>
         </div>
+
+        <!-- ============ BALANCE DE CAJA: EFECTIVO VS TRANSFERENCIA ============ -->
+        <section class="panel">
+          <div class="section-head">
+            <div class="section-icon green"><mat-icon>compare_arrows</mat-icon></div>
+            <div class="section-titles">
+              <span class="eyebrow">Flujo real</span>
+              <h2>Flujo de caja: Efectivo vs Transferencia</h2>
+            </div>
+          </div>
+
+          <div class="flujo-grid">
+            <div class="flujo-card">
+              <div class="flujo-header">
+                <div class="flujo-badge green"><mat-icon>payments</mat-icon> Caja en Efectivo</div>
+                <strong class="flujo-neto" [class.negative]="(d.cajaNetaEfectivo || 0) < 0">
+                  {{ (d.cajaNetaEfectivo || 0) | currency:'COP':'symbol':'1.0-0' }}
+                </strong>
+              </div>
+              <div class="flujo-breakdown">
+                <div class="flujo-item">
+                  <span>+ Ventas en efectivo</span>
+                  <span class="val-pos">{{ (d.ventasEfectivo || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
+                </div>
+                <div class="flujo-item">
+                  <span>- Gastos de caja</span>
+                  <span class="val-neg">{{ (d.gastosEfectivo || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
+                </div>
+                <div class="flujo-item">
+                  <span>- Compras en efectivo</span>
+                  <span class="val-neg">{{ (d.comprasEfectivo || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flujo-card">
+              <div class="flujo-header">
+                <div class="flujo-badge blue"><mat-icon>account_balance</mat-icon> Caja por Transferencia</div>
+                <strong class="flujo-neto" [class.negative]="(d.cajaNetaNoEfectivo || 0) < 0">
+                  {{ (d.cajaNetaNoEfectivo || 0) | currency:'COP':'symbol':'1.0-0' }}
+                </strong>
+              </div>
+              <div class="flujo-breakdown">
+                <div class="flujo-item">
+                  <span>+ Ventas digitales / transf.</span>
+                  <span class="val-pos">{{ (d.ventasNoEfectivo || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
+                </div>
+                <div class="flujo-item">
+                  <span>- Gastos generales / transf.</span>
+                  <span class="val-neg">{{ (d.gastosNoEfectivo || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
+                </div>
+                <div class="flujo-item">
+                  <span>- Compras por transferencia</span>
+                  <span class="val-neg">{{ (d.comprasNoEfectivo || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
 
         <!-- ============ INGRESOS POR MEDIO DE PAGO ============ -->
         <section class="panel">

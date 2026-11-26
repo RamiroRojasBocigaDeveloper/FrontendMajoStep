@@ -2,105 +2,112 @@
   <mat-card class="header-card">
     <div class="header-content">
       <div class="title-group">
-        <h1>Inversión</h1>
-        <p>Compras de mercancía y gastos operativos</p>
+        <h1>Inversión y capital</h1>
+        <p>Cuánto se invierte en el almacén y cuánto vale el inventario actual</p>
       </div>
-
       <div class="quick-filters">
         <button mat-flat-button class="btn-filter" (click)="cargar()">
           <mat-icon>refresh</mat-icon> Actualizar
         </button>
       </div>
     </div>
-
-    <div class="mode-row">
-      <span class="mode-chip"><mat-icon>schedule</mat-icon>Inversión acumulada de compras</span>
-      <span class="mode-hint">Solo se incluyen las compras registradas y la categoría Logística para surtir.</span>
-    </div>
   </mat-card>
 
-  <div class="progress-container" style="margin-bottom: 16px;" *ngIf="loading()">
+  <div class="progress-container" *ngIf="loading()" style="margin-bottom:16px;">
     <mat-progress-bar mode="indeterminate"></mat-progress-bar>
   </div>
 
   <ng-container *ngIf="data() as d">
     <div class="kpi-grid">
       <div class="kpi-card accent-pink">
-        <div class="kpi-icon"><mat-icon>inventory_2</mat-icon></div>
+        <div class="kpi-icon"><mat-icon>shopping_basket</mat-icon></div>
         <div class="kpi-info">
           <span class="kpi-label">Inversión en mercancía</span>
-          <span class="kpi-value">{{ d.inversionMercanciaTotal | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
-          <span class="kpi-sub">Compras al costo de cada entrada</span>
+          <span class="kpi-value">{{ d.inversionMercanciaTotal | currency:'COP':'symbol':'1.0-0' }}</span>
+          <span class="kpi-sub">{{ d.comprasRegistradas }} compra(s) + {{ d.entradasIniciales }} entrada(s) inicial(es)</span>
+        </div>
+      </div>
+
+      <div class="kpi-card accent-blue">
+        <div class="kpi-icon"><mat-icon>inventory_2</mat-icon></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Valor inventario actual</span>
+          <span class="kpi-value">{{ d.valorInventarioActual | currency:'COP':'symbol':'1.0-0' }}</span>
+          <span class="kpi-sub">{{ d.unidadesInventarioActual }} u. en {{ d.productosConStock }} producto(s)</span>
+        </div>
+      </div>
+
+      <div class="kpi-card accent-amber">
+        <div class="kpi-icon"><mat-icon>payments</mat-icon></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Gastos operativos</span>
+          <span class="kpi-value">{{ d.gastosOperativos | currency:'COP':'symbol':'1.0-0' }}</span>
+          <span class="kpi-sub">Logística para surtir</span>
         </div>
       </div>
 
       <div class="kpi-card accent-red">
-        <div class="kpi-icon"><mat-icon>receipt_long</mat-icon></div>
+        <div class="kpi-icon"><mat-icon>account_balance_wallet</mat-icon></div>
         <div class="kpi-info">
-          <span class="kpi-label">Gastos operativos</span>
-          <span class="kpi-value">{{ d.gastosOperativos | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
-          <span class="kpi-sub">Solo Logística para surtir</span>
-        </div>
-      </div>
-
-      <div class="kpi-card accent-green">
-        <div class="kpi-icon"><mat-icon>savings</mat-icon></div>
-        <div class="kpi-info">
-          <span class="kpi-label">Total invertido</span>
-          <span class="kpi-value">{{ d.totalInvertidoAcumulado | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
+          <span class="kpi-label">Total invertido acumulado</span>
+          <span class="kpi-value">{{ d.totalInvertidoAcumulado | currency:'COP':'symbol':'1.0-0' }}</span>
           <span class="kpi-sub">Mercancía + gastos operativos</span>
         </div>
       </div>
     </div>
 
-    <section class="panel">
+    <div class="panel">
       <div class="section-head">
-        <div class="section-icon"><mat-icon>calculate</mat-icon></div>
+        <div class="section-icon"><mat-icon>functions</mat-icon></div>
         <div class="section-titles">
-          <span class="eyebrow">Cómo se compone</span>
-          <h2>Mercancía + gastos operativos</h2>
+          <span class="eyebrow">Composición</span>
+          <h2>Cómo se compone la inversión</h2>
         </div>
       </div>
 
       <div class="formula">
         <div class="formula-box">
-          <span class="formula-label">Inversión en mercancía</span>
-          <strong>{{ d.inversionMercanciaTotal | currency: 'COP' : 'symbol' : '1.0-0' }}</strong>
-          <small>Compras al costo de cada entrada</small>
+          <span class="formula-label">Compras de mercancía</span>
+          <strong>{{ d.inversionMercanciaPeriodo | currency:'COP':'symbol':'1.0-0' }}</strong>
+          <small>Registradas en el módulo Compras</small>
         </div>
-
-        <span class="formula-op">+</span>
-
+        <div class="formula-op">+</div>
         <div class="formula-box">
           <span class="formula-label">Gastos operativos</span>
-          <strong>{{ d.gastosOperativos | currency: 'COP' : 'symbol' : '1.0-0' }}</strong>
-          <small>Solo Logística para surtir</small>
+          <strong>{{ d.gastosOperativos | currency:'COP':'symbol':'1.0-0' }}</strong>
+          <small>Logística para surtir</small>
         </div>
-
-        <span class="formula-op">=</span>
-
+        <div class="formula-op">=</div>
         <div class="formula-box result">
-          <span class="formula-label">Total invertido</span>
-          <strong>{{ d.totalInvertidoAcumulado | currency: 'COP' : 'symbol' : '1.0-0' }}</strong>
-          <small>Mercancía + gastos operativos</small>
+          <span class="formula-label">Total invertido del período</span>
+          <strong>{{ d.totalInvertidoPeriodo | currency:'COP':'symbol':'1.0-0' }}</strong>
+          <small>Sin descontar la caja</small>
         </div>
       </div>
-    </section>
+
+      <div class="history-line">
+        <span>Inversión en mercancía acumulada</span>
+        <strong>{{ d.inversionMercanciaTotal | currency:'COP':'symbol':'1.0-0' }}</strong>
+      </div>
+      <div class="history-line total">
+        <span>Total invertido acumulado</span>
+        <strong>{{ d.totalInvertidoAcumulado | currency:'COP':'symbol':'1.0-0' }}</strong>
+      </div>
+    </div>
 
     <div class="two-col">
-      <section class="panel">
-        <button class="toggle-head" (click)="showCompras.set(!showCompras())"
-                [attr.aria-expanded]="showCompras()" aria-label="Mostrar u ocultar compras nuevas por producto">
+      <div class="panel">
+        <button type="button" class="toggle-head" (click)="showCompras.set(!showCompras())">
           <div class="section-head compact">
-            <div class="section-icon small pink"><mat-icon>shopping_bag</mat-icon></div>
+            <div class="section-icon small pink"><mat-icon>receipt_long</mat-icon></div>
             <div class="section-titles">
-              <span class="eyebrow">{{ compras().length }} producto(s)</span>
-              <h3>Compras nuevas por producto</h3>
+              <span class="eyebrow">Historial</span>
+              <h3>Compras registradas ({{ compras().length }})</h3>
             </div>
           </div>
           <span class="action-chip" [class.open]="showCompras()">
-            <span>{{ showCompras() ? 'Ocultar detalle' : 'Ver detalle' }}</span>
-            <mat-icon>{{ showCompras() ? 'expand_less' : 'expand_more' }}</mat-icon>
+            {{ showCompras() ? 'Ocultar' : 'Mostrar' }}
+            <mat-icon>expand_more</mat-icon>
           </span>
         </button>
 
@@ -109,75 +116,121 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Ref.</th>
-                  <th>Producto</th>
-                  <th class="text-right">Cantidad</th>
-                  <th class="text-right">Invertido</th>
+                  <th>Fecha</th>
+                  <th>Producto / Detalle</th>
+                  <th class="text-right">Total</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let c of compras()">
-                  <td class="cell-ref">{{ c.referencia }}</td>
-                  <td><strong>{{ c.nombre }}</strong></td>
-                  <td class="text-right">{{ c.cantidad }} u.</td>
-                  <td class="text-right cell-money">
-                    {{ c.monto | currency: 'COP' : 'symbol' : '1.0-0' }}
+                  <td class="cell-date">{{ c.fecha | date:'dd/MM/yyyy':'UTC' }}</td>
+                  <td>
+                    <strong>{{ productoPrincipal(c) }}</strong>
+                    <span class="cell-sub">
+                      {{ c.proveedor || 'Sin proveedor' }} · {{ metodoLabel(c.metodoPago) }} · {{ unidades(c) }} u.
+                    </span>
                   </td>
+                  <td class="text-right cell-money">{{ c.montoTotal | currency:'COP':'symbol':'1.0-0' }}</td>
                 </tr>
               </tbody>
             </table>
           </div>
-
           <ng-template #sinCompras>
-            <p class="empty-inline">Aún no hay compras nuevas registradas.</p>
+            <p class="empty-inline">Aún no hay compras registradas.</p>
           </ng-template>
+          <a mat-button routerLink="/compras-mercancia" class="link-compras">
+            <mat-icon>add_shopping_cart</mat-icon> Ir al módulo de compras
+          </a>
         </div>
-      </section>
+      </div>
 
-      <section class="panel">
-        <button class="toggle-head" (click)="showGastos.set(!showGastos())"
-                [attr.aria-expanded]="showGastos()" aria-label="Mostrar u ocultar gastos operativos por subcategoría">
+      <div class="panel">
+        <button type="button" class="toggle-head" (click)="showEntradas.set(!showEntradas())">
           <div class="section-head compact">
-            <div class="section-icon small red"><mat-icon>category</mat-icon></div>
+            <div class="section-icon small blue"><mat-icon>inventory</mat-icon></div>
             <div class="section-titles">
-              <span class="eyebrow">{{ gastos().length }} subcategoría(s)</span>
-              <h3>Gastos operativos por subcategoría</h3>
+              <span class="eyebrow">Cargue inicial</span>
+              <h3>Entradas iniciales por producto</h3>
             </div>
           </div>
-          <span class="action-chip" [class.open]="showGastos()">
-            <span>{{ showGastos() ? 'Ocultar detalle' : 'Ver detalle' }}</span>
-            <mat-icon>{{ showGastos() ? 'expand_less' : 'expand_more' }}</mat-icon>
+          <span class="action-chip" [class.open]="showEntradas()">
+            {{ showEntradas() ? 'Ocultar' : 'Mostrar' }}
+            <mat-icon>expand_more</mat-icon>
           </span>
         </button>
 
-        <div class="collapse-body" *ngIf="showGastos()">
-          <div class="expense-list" *ngIf="gastos().length > 0; else sinGastos">
-            <div class="expense-row" *ngFor="let g of gastos()">
-              <div class="expense-top">
-                <span class="expense-name">{{ g.categoria }}</span>
-                <strong class="expense-monto">{{ g.monto | currency: 'COP' : 'symbol' : '1.0-0' }}</strong>
-              </div>
-              <div class="expense-bar">
-                <div class="expense-fill" [style.width.%]="g.pct"></div>
-              </div>
-            </div>
+        <div class="collapse-body" *ngIf="showEntradas()">
+          <div class="table-wrap" *ngIf="entradasIniciales().length > 0; else sinEntradas">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th class="text-right">Unidades</th>
+                  <th class="text-right">Valor</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let e of entradasIniciales()">
+                  <td>
+                    <strong>{{ e.nombre }}</strong>
+                    <span class="cell-sub">{{ e.referencia }}</span>
+                  </td>
+                  <td class="text-right">{{ e.cantidad }}</td>
+                  <td class="text-right cell-money">{{ e.monto | currency:'COP':'symbol':'1.0-0' }}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-
-          <ng-template #sinGastos>
-            <p class="empty-inline">Aún no hay gastos operativos registrados.</p>
+          <ng-template #sinEntradas>
+            <p class="empty-inline">No hay entradas iniciales registradas.</p>
           </ng-template>
+          <p class="panel-note">
+            El cargue inicial no descuenta de la caja. Representa el stock con el que se abrió el inventario.
+          </p>
         </div>
-      </section>
+      </div>
     </div>
 
-    <section class="panel note-panel">
+    <div class="panel">
+      <button type="button" class="toggle-head" (click)="showGastos.set(!showGastos())">
+        <div class="section-head compact">
+          <div class="section-icon small amber"><mat-icon>local_shipping</mat-icon></div>
+          <div class="section-titles">
+            <span class="eyebrow">Operación</span>
+            <h3>Gastos operativos por subcategoría</h3>
+          </div>
+        </div>
+        <span class="action-chip" [class.open]="showGastos()">
+          {{ showGastos() ? 'Ocultar' : 'Mostrar' }}
+          <mat-icon>expand_more</mat-icon>
+        </span>
+      </button>
+
+      <div class="collapse-body" *ngIf="showGastos()">
+        <div class="expense-list" *ngIf="gastos().length > 0; else sinGastos">
+          <div class="expense-item" *ngFor="let g of gastos()">
+            <div class="expense-top">
+              <span>{{ g.categoria }}</span>
+              <span class="expense-monto">{{ g.monto | currency:'COP':'symbol':'1.0-0' }}</span>
+            </div>
+            <div class="expense-bar">
+              <div class="expense-fill" [style.width.%]="g.pct"></div>
+            </div>
+          </div>
+        </div>
+        <ng-template #sinGastos>
+          <p class="empty-inline">No hay gastos operativos registrados.</p>
+        </ng-template>
+      </div>
+    </div>
+
+    <div class="panel note-panel">
       <mat-icon>info</mat-icon>
       <div>
-        <strong>Cómo se calcula:</strong> cada compra registrada suma su cantidad por el costo de
-        esa entrada y no revaloriza el stock anterior: si el precio de compra cambia, solo la compra
-        nueva entra con el precio nuevo. En gastos operativos solo se cuenta la categoría Logística
-        para surtir.
+        <strong>Cómo se calcula:</strong> la inversión en mercancía suma las compras registradas y el valor
+        del cargue inicial. El valor del inventario actual se calcula con el stock vigente por costo. Los
+        gastos operativos (logística para surtir) se suman aparte y no se descuentan de la caja del vendedor.
       </div>
-    </section>
+    </div>
   </ng-container>
 </div>

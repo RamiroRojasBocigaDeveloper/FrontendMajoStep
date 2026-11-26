@@ -147,3 +147,15 @@
   .inversion-page .formula-op { display: none; }
   .inversion-page .kpi-value { font-size: 1.2rem; }
 }
+
+/* Extras portados del modulo de inversion enriquecido */
+.inversion-page .accent-blue { --accent: linear-gradient(180deg,#1565c0,#42a5f5); --icon-bg:#e3f2fd; --icon-color:#1565c0; }
+.inversion-page .section-icon.small.amber { background: linear-gradient(135deg,#ef6c00,#ffa726); }
+.inversion-page .section-icon.small.blue { background: linear-gradient(135deg,#1565c0,#42a5f5); }
+.inversion-page .cell-ref { font-weight: 700; color: var(--primary-pink); }
+.inversion-page .cell-date { white-space: nowrap; font-weight: 600; }
+.inversion-page .cell-sub { display: block; font-size: 11px; color: var(--subtle-text); margin-top: 2px; }
+.inversion-page .count-chip { display: inline-flex; min-width: 26px; justify-content: center; padding: 3px 8px; border-radius: 999px; background: #f6f1ee; color: #6d625c; font-weight: 800; font-size: 12px; }
+.inversion-page .migrada-chip { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: #fff3e0; color: #b26a00; font-weight: 700; font-size: 11px; }
+.inversion-page .link-compras { margin-top: 10px; color: var(--primary-pink); font-weight: 700; }
+.inversion-page .panel-note { margin: 10px 0 0; font-size: 11px; color: var(--subtle-text); }
