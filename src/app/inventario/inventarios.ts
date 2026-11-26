@@ -15,7 +15,9 @@ import { CategoriaService, Categoria } from '../categorias/categoria';
 import { MovimientoInventarioService } from './inventario';
 import { InventarioDialog } from './inventario-dialog/inventario-dialog';
 import { ProductoDialog } from '../productos/producto-dialog/producto-dialog';
+import { ConfiguracionInventarioService, ConfiguracionInventario } from './configuracion-inventario';
 import { ImagePreviewDialog } from '../shared/image-preview-dialog';
+import { SuccessDialog } from '../shared/success-dialog';
 import { ToastService } from '../shared/toast.service';
 import { colorPill, textoSobre } from '../shared/categoria-color';
 import { AuthService } from '../auth/auth';
@@ -38,12 +40,12 @@ import { AuthService } from '../auth/auth';
   ],
   template: `
     <mat-card class="header-card">
-      <div class="header-content" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+      <div class="header-content" style="display: flex; justify-content: space-between; align-items: center; width: 100%; flex-wrap: wrap; gap: 16px;">
         <div class="title-group">
           <h1>Inventario de Productos</h1>
           <p>Control de stock, precios y referencias de tu calzado - {{ productos().length }} productos en total</p>
         </div>
-        <div class="actions-group" style="display: flex; gap: 16px; align-items: center;">
+        <div class="actions-group" style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap;">
           <mat-form-field appearance="outline" class="categoria-filter">
             <mat-label>Filtrar por Categoría</mat-label>
             <mat-select (selectionChange)="categoriaSeleccionada.set($event.value)">
@@ -53,6 +55,17 @@ import { AuthService } from '../auth/auth';
               </mat-option>
             </mat-select>
           </mat-form-field>
+          <button mat-flat-button class="btn-finalizar-carga" *ngIf="(isAdmin() || isJefe()) && !cargaCerrada()" 
+                  (click)="cerrarCargaInicial()" style="margin-top: -15px;" title="Finalizar la carga inicial del inventario">
+            <mat-icon>lock</mat-icon> Finalizar inventario
+          </button>
+          <span *ngIf="cargaCerrada()" class="carga-chip" style="margin-top: -15px;">
+            <mat-icon>lock</mat-icon> Inventario finalizado
+          </span>
+          <button mat-icon-button *ngIf="(isAdmin() || isJefe()) && cargaCerrada()" (click)="reabrirCargaInicial()"
+                  style="margin-top: -15px;" matTooltip="Reabrir carga inicial">
+            <mat-icon>lock_open</mat-icon>
+          </button>
           <button mat-fab color="primary" (click)="abrirDialogoProducto()" style="margin-top: -15px;" title="Nuevo Producto" *ngIf="isAdmin() || isJefe()">
             <mat-icon>add</mat-icon>
           </button>
@@ -274,6 +287,26 @@ import { AuthService } from '../auth/auth';
     }
     .action-buttons-group { display: flex; gap: 8px; flex-wrap: wrap; }
     .action-buttons-group button { min-width: 140px; font-weight: 600; letter-spacing: 0.5px; border-width: 2px; }
+    .btn-finalizar-carga {
+      background: linear-gradient(135deg, #e91e63, #c2185b) !important;
+      color: #ffffff !important;
+      font-weight: 700 !important;
+      border-radius: 999px !important;
+      padding: 0 16px !important;
+      height: 40px !important;
+      box-shadow: 0 4px 12px rgba(233, 30, 99, 0.3) !important;
+      transition: all 0.2s ease !important;
+    }
+    .btn-finalizar-carga:hover {
+      box-shadow: 0 6px 16px rgba(233, 30, 99, 0.45) !important;
+      transform: translateY(-1px);
+    }
+    .carga-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #fff3e0; color: #b26a00; border: 1px solid #ffe0b2;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    }
+    .carga-chip mat-icon { font-size: 16px; width: 16px; height: 16px; }
   `]
 })
 export class Inventarios implements OnInit {
@@ -283,10 +316,13 @@ export class Inventarios implements OnInit {
   private dialog = inject(MatDialog);
   private toast = inject(ToastService);
   private authService = inject(AuthService);
+  private configuracionService = inject(ConfiguracionInventarioService);
 
   productos = signal<Producto[]>([]);
   categorias = signal<Categoria[]>([]);
   categoriaSeleccionada = signal<number | null>(null);
+  configuracion = signal<ConfiguracionInventario | null>(null);
+  cargaCerrada = computed(() => this.configuracion()?.cargaInicialCerrada === true);
 
   terminoBusqueda = signal<string>('');
 
@@ -353,6 +389,74 @@ export class Inventarios implements OnInit {
   ngOnInit() {
     this.cargarCategorias();
     this.cargarProductos();
+    this.cargarConfiguracion();
+  }
+
+  cargarConfiguracion() {
+    this.configuracionService.obtener().subscribe({
+      next: (config) => this.configuracion.set(config),
+      error: () => this.configuracion.set(null)
+    });
+  }
+
+  cerrarCargaInicial() {
+    const dialogRef = this.dialog.open(SuccessDialog, {
+      width: '420px',
+      disableClose: true,
+      data: {
+        icon: '🔒',
+        title: 'Finalizar Inventario',
+        message: '¿Cerrar la carga inicial del inventario? A partir de ahora el stock solo podrá aumentarse desde el módulo Compras.',
+        btnText: 'Finalizar',
+        btnIcon: 'lock',
+        showCancel: true
+      }
+    });
+
+    dialogRef.afterClosed().subscribe((confirmado) => {
+      if (!confirmado) return;
+      const hoy = new Date();
+      const fechaCorte = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+      this.configuracionService.cerrarCargaInicial(fechaCorte).subscribe({
+        next: (config) => {
+          this.configuracion.set(config);
+          this.toast.success('La carga inicial quedó cerrada. El stock ahora se gestiona desde Compras.', 'Inventario finalizado');
+        },
+        error: (err) => {
+          const msg = err.error?.message || err.error || 'No se pudo cerrar la carga inicial';
+          this.toast.error(msg, 'Error');
+        }
+      });
+    });
+  }
+
+  reabrirCargaInicial() {
+    const dialogRef = this.dialog.open(SuccessDialog, {
+      width: '420px',
+      disableClose: true,
+      data: {
+        icon: '🔓',
+        title: 'Reabrir Carga Inicial',
+        message: '¿Deseas reabrir la carga inicial? Podrás volver a editar el stock directamente desde Inventario.',
+        btnText: 'Reabrir',
+        btnIcon: 'lock_open',
+        showCancel: true
+      }
+    });
+
+    dialogRef.afterClosed().subscribe((confirmado) => {
+      if (!confirmado) return;
+      this.configuracionService.reabrirCargaInicial().subscribe({
+        next: (config) => {
+          this.configuracion.set(config);
+          this.toast.success('La carga inicial quedó reabierta.', 'Carga inicial reabierta');
+        },
+        error: (err) => {
+          const msg = err.error?.message || err.error || 'No se pudo reabrir la carga inicial';
+          this.toast.error(msg, 'Error');
+        }
+      });
+    });
   }
 
   cargarCategorias() {
@@ -410,7 +514,7 @@ export class Inventarios implements OnInit {
   abrirDialogoProducto(producto?: Producto) {
     const dialogRef = this.dialog.open(ProductoDialog, {
       width: '500px',
-      data: producto || null
+      data: { producto: producto || null, cargaCerrada: this.cargaCerrada() }
     });
 
     dialogRef.afterClosed().subscribe(result => {

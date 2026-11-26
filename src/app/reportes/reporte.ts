@@ -8,6 +8,17 @@ export interface DashboardResponse {
   totalGastos: number;
   totalSueldos: number;
   gananciaNeta: number;
+  utilidadNeta: number;
+  capitalDisponible: number;
+  comprasMercancia: number;
+  ventasEfectivo: number;
+  ventasNoEfectivo: number;
+  gastosEfectivo: number;
+  gastosNoEfectivo: number;
+  comprasEfectivo: number;
+  comprasNoEfectivo: number;
+  cajaNetaEfectivo: number;
+  cajaNetaNoEfectivo: number;
   gananciaProductos: number;
   costoMercancia: number;
   cantidadVentas: number;
@@ -62,11 +73,19 @@ export interface InversionProducto {
 export interface EstadisticasInversionResponse {
   gastosOperativos: number;
   inversionMercanciaPeriodo: number;
+  comprasRegistradas: number;
+  entradasIniciales: number;
+  saldoInicialMercancia: number;
   inversionMercanciaTotal: number;
   totalInvertidoPeriodo: number;
   totalInvertidoAcumulado: number;
+  valorInventarioActual: number;
+  unidadesInventarioActual: number;
+  productosConStock: number;
   gastosOperativosPorSubcategoria: { [subcategoria: string]: number };
   comprasPorProducto: InversionProducto[];
+  entradasInicialesPorProducto: InversionProducto[];
+  productosConSaldoInicial: number;
 }
 
 @Injectable({
