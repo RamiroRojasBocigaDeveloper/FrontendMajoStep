@@ -112,6 +112,16 @@ interface MetodoPagoCard {
 
       <ng-container *ngIf="data() as d">
 
+        <!-- ===== FLUJO DE CAJA NETO ACUMULADO (NO AFECTADO POR FILTROS) ===== -->
+        <div class="flujo-global-card" [class.is-negative]="(d.flujoCajaNetoGlobal || 0) < 0">
+          <div class="flujo-global-icon"><mat-icon>account_balance_wallet</mat-icon></div>
+          <div class="flujo-global-info">
+            <span class="flujo-global-label">Flujo de caja neto acumulado</span>
+            <span class="flujo-global-sub">Dinero neto generado por el almacén a hoy · no depende del filtro de fechas</span>
+          </div>
+          <span class="flujo-global-value">{{ (d.flujoCajaNetoGlobal || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
+        </div>
+
         <!-- ==================== KPIs PRINCIPALES ==================== -->
         <div class="kpi-row">
           <div class="kpi-card accent-pink">
@@ -138,8 +148,44 @@ interface MetodoPagoCard {
           <div class="kpi-card accent-violet" [class.is-negative]="d.gananciaNeta < 0">
             <div class="kpi-icon"><mat-icon>account_balance_wallet</mat-icon></div>
             <div class="kpi-info">
-              <span class="kpi-label">Flujo de caja neto</span>
+              <span class="kpi-label">Flujo de caja del período</span>
               <span class="kpi-value">{{ d.gananciaNeta | currency:'COP':'symbol':'1.0-0' }}</span>
+              <span class="kpi-sub">Solo el rango de fechas</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== KPIs SECUNDARIOS ==================== -->
+        <div class="kpi-row">
+          <div class="kpi-card accent-blue">
+            <div class="kpi-icon"><mat-icon>receipt</mat-icon></div>
+            <div class="kpi-info">
+              <span class="kpi-label">Ticket promedio</span>
+              <span class="kpi-value">{{ (d.ticketPromedio || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
+              <span class="kpi-sub">{{ d.cantidadVentas || 0 }} venta(s)</span>
+            </div>
+          </div>
+          <div class="kpi-card accent-amber">
+            <div class="kpi-icon"><mat-icon>percent</mat-icon></div>
+            <div class="kpi-info">
+              <span class="kpi-label">Margen de productos</span>
+              <span class="kpi-value">{{ (d.margenPorcentaje || 0) | number:'1.0-1' }}%</span>
+              <span class="kpi-sub">Ganancia / ventas</span>
+            </div>
+          </div>
+          <div class="kpi-card accent-green">
+            <div class="kpi-icon"><mat-icon>account_balance</mat-icon></div>
+            <div class="kpi-info">
+              <span class="kpi-label">Utilidad neta</span>
+              <span class="kpi-value">{{ (d.utilidadNeta || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
+              <span class="kpi-sub">Margen − gastos − nómina</span>
+            </div>
+          </div>
+          <div class="kpi-card accent-pink">
+            <div class="kpi-icon"><mat-icon>inventory</mat-icon></div>
+            <div class="kpi-info">
+              <span class="kpi-label">Costo mercancía vendida</span>
+              <span class="kpi-value">{{ (d.costoMercancia || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
             </div>
           </div>
         </div>
@@ -170,6 +216,10 @@ interface MetodoPagoCard {
                 <div class="flujo-item">
                   <span>- Gastos de caja</span>
                   <span class="val-neg">{{ (d.gastosEfectivo || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
+                </div>
+                <div class="flujo-item">
+                  <span>- Nómina</span>
+                  <span class="val-neg">{{ (d.totalSueldos || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
                 </div>
                 <div class="flujo-item">
                   <span>- Compras en efectivo</span>
@@ -306,6 +356,37 @@ interface MetodoPagoCard {
           </section>
         </div>
 
+        <!-- ==================== VENTAS POR VENDEDOR ==================== -->
+        <section class="panel" *ngIf="ventasPorVendedor().length > 0">
+          <div class="section-head">
+            <div class="section-icon"><mat-icon>groups</mat-icon></div>
+            <div class="section-titles">
+              <span class="eyebrow">Equipo</span>
+              <h2>Ventas por vendedor</h2>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Vendedor</th>
+                  <th class="text-right">Ventas</th>
+                  <th class="text-center">Participación</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let v of ventasPorVendedor()">
+                  <td><span class="user-chip">{{ v.nombre }}</span></td>
+                  <td class="text-right cell-strong">{{ v.monto | currency:'COP':'symbol':'1.0-0' }}</td>
+                  <td class="text-center">
+                    <span class="margin-chip margin-mid">{{ v.pct | number:'1.0-1' }}%</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <!-- ==================== RESUMEN POR CATEGORÍA (UNIFICADO) ==================== -->
         <section class="panel" *ngIf="resumenCategorias().length > 0">
           <div class="section-head">
@@ -384,7 +465,7 @@ interface MetodoPagoCard {
             </div>
             <div class="expense-total-row">
               <span>Total general de egresos</span>
-              <strong>{{ (d.totalGastos || 0) + (d.totalSueldos || 0) | currency:'COP':'symbol':'1.0-0' }}</strong>
+              <strong>{{ (d.totalGastos || 0) + (d.totalSueldos || 0) + (d.comprasMercancia || 0) | currency:'COP':'symbol':'1.0-0' }}</strong>
             </div>
           </div>
         </section>
@@ -543,6 +624,18 @@ export class Reportes implements OnInit, OnDestroy {
   });
 
   productosTop10 = computed(() => this.productosMasVendidos().slice(0, 10));
+
+  ventasPorVendedor = computed(() => {
+    const mapa = this.data()?.ventasPorVendedor || {};
+    const total = this.data()?.totalVentas || 0;
+    return Object.entries(mapa)
+      .map(([nombre, monto]) => ({
+        nombre,
+        monto,
+        pct: total > 0 ? (monto / total) * 100 : 0
+      }))
+      .sort((a, b) => b.monto - a.monto);
+  });
 
   private metodoInfo(nombre: string): { icon: string; color: string; bg: string } {
     const n = nombre.toLowerCase();
@@ -796,7 +889,7 @@ export class Reportes implements OnInit, OnDestroy {
               labels: ['Ingresos', 'Egresos'],
               datasets: [{
                 label: 'Pesos',
-                data: [d.totalVentas, d.totalGastos + d.totalSueldos],
+                data: [d.totalVentas, d.totalGastos + d.totalSueldos + (d.comprasMercancia || 0)],
                 backgroundColor: ['#2e7d32', '#c62828'],
                 borderRadius: 12, barThickness: 56
               }]

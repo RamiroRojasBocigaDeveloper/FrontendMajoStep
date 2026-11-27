@@ -48,6 +48,15 @@ export class Inversion implements OnInit {
       .sort((a, b) => b.monto - a.monto);
   });
 
+  comprasPorProveedor = computed(() => {
+    const mapa = this.data()?.comprasPorProveedor ?? {};
+    const list = Object.entries(mapa).map(([proveedor, monto]) => ({ proveedor, monto }));
+    const max = Math.max(...list.map((p) => p.monto), 1);
+    return list
+      .map((p) => ({ ...p, pct: (p.monto / max) * 100 }))
+      .sort((a, b) => b.monto - a.monto);
+  });
+
   ngOnInit() {
     this.cargar();
   }
