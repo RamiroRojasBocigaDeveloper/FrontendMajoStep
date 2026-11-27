@@ -81,6 +81,8 @@
 .reportes-page .kpi-card.accent-red::before { background: linear-gradient(180deg, #c62828, #ef5350); }
 .reportes-page .kpi-card.accent-green::before { background: linear-gradient(180deg, #2e7d32, #66bb6a); }
 .reportes-page .kpi-card.accent-violet::before { background: linear-gradient(180deg, #6a1b9a, #ab47bc); }
+.reportes-page .kpi-card.accent-blue::before { background: linear-gradient(180deg, #1565c0, #42a5f5); }
+.reportes-page .kpi-card.accent-amber::before { background: linear-gradient(180deg, #ef6c00, #ffa726); }
 .reportes-page .kpi-icon {
   display: flex; align-items: center; justify-content: center;
   width: 52px; height: 52px; border-radius: 14px; flex-shrink: 0;
@@ -89,10 +91,39 @@
 .reportes-page .accent-red .kpi-icon { background: #ffebee; color: #c62828; }
 .reportes-page .accent-green .kpi-icon { background: #e8f5e9; color: #2e7d32; }
 .reportes-page .accent-violet .kpi-icon { background: #f3e5f5; color: #6a1b9a; }
+.reportes-page .accent-blue .kpi-icon { background: #e3f2fd; color: #1565c0; }
+.reportes-page .accent-amber .kpi-icon { background: #fff3e0; color: #ef6c00; }
 .reportes-page .kpi-info { display: flex; flex-direction: column; min-width: 0; }
 .reportes-page .kpi-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--subtle-text); }
 .reportes-page .kpi-value { font-size: 1.5rem; font-weight: 800; color: var(--dark-text); letter-spacing: -0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reportes-page .kpi-sub { font-size: 11px; color: var(--subtle-text); margin-top: 2px; }
 .reportes-page .kpi-card.is-negative .kpi-value { color: #c62828; }
+
+/* ---------- Flujo de caja neto acumulado (no afectado por filtros) ---------- */
+.reportes-page .flujo-global-card {
+  display: flex; align-items: center; gap: 18px;
+  padding: 20px 24px; margin-bottom: 20px;
+  background: var(--bg-card); border: 1px solid var(--border-color);
+  border-left: 6px solid #6a1b9a; border-radius: 18px;
+  box-shadow: var(--luxury-shadow);
+}
+.reportes-page .flujo-global-icon {
+  width: 52px; height: 52px; border-radius: 14px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: #f3e5f5; color: #6a1b9a;
+}
+.reportes-page .flujo-global-icon mat-icon { font-size: 28px; width: 28px; height: 28px; }
+.reportes-page .flujo-global-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.reportes-page .flujo-global-label { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--dark-text); }
+.reportes-page .flujo-global-sub { font-size: 12px; color: var(--subtle-text); }
+.reportes-page .flujo-global-value { margin-left: auto; font-size: 2rem; font-weight: 800; letter-spacing: -0.6px; color: #6a1b9a; white-space: nowrap; }
+.reportes-page .flujo-global-card.is-negative { border-left-color: #c62828; }
+.reportes-page .flujo-global-card.is-negative .flujo-global-icon { background: #ffebee; color: #c62828; }
+.reportes-page .flujo-global-card.is-negative .flujo-global-value { color: #c62828; }
+@media (max-width: 720px) {
+  .reportes-page .flujo-global-card { flex-wrap: wrap; }
+  .reportes-page .flujo-global-value { margin-left: 0; width: 100%; font-size: 1.6rem; }
+}
 
 /* ---------- Medios de pago ---------- */
 .reportes-page .pay-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }

@@ -24,7 +24,7 @@
         <div class="kpi-info">
           <span class="kpi-label">Inversión en mercancía</span>
           <span class="kpi-value">{{ d.inversionMercanciaTotal | currency:'COP':'symbol':'1.0-0' }}</span>
-          <span class="kpi-sub">{{ d.comprasRegistradas }} compra(s) + {{ d.entradasIniciales }} entrada(s) inicial(es)</span>
+          <span class="kpi-sub">{{ compras().length }} compra(s) + {{ entradasIniciales().length }} producto(s) con cargue inicial</span>
         </div>
       </div>
 
@@ -54,6 +54,24 @@
           <span class="kpi-sub">Mercancía + gastos operativos</span>
         </div>
       </div>
+
+      <div class="kpi-card accent-blue">
+        <div class="kpi-icon"><mat-icon>sell</mat-icon></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Valor potencial de venta</span>
+          <span class="kpi-value">{{ d.valorInventarioVenta | currency:'COP':'symbol':'1.0-0' }}</span>
+          <span class="kpi-sub">Inventario actual a precio de venta</span>
+        </div>
+      </div>
+
+      <div class="kpi-card accent-green">
+        <div class="kpi-icon"><mat-icon>trending_up</mat-icon></div>
+        <div class="kpi-info">
+          <span class="kpi-label">Ganancia potencial</span>
+          <span class="kpi-value">{{ d.valorPotencialGanancia | currency:'COP':'symbol':'1.0-0' }}</span>
+          <span class="kpi-sub">Venta − costo del inventario</span>
+        </div>
+      </div>
     </div>
 
     <div class="panel">
@@ -67,9 +85,9 @@
 
       <div class="formula">
         <div class="formula-box">
-          <span class="formula-label">Compras de mercancía</span>
+          <span class="formula-label">Mercancía (compras + cargue inicial)</span>
           <strong>{{ d.inversionMercanciaPeriodo | currency:'COP':'symbol':'1.0-0' }}</strong>
-          <small>Registradas en el módulo Compras</small>
+          <small>Valorada al costo de compra</small>
         </div>
         <div class="formula-op">+</div>
         <div class="formula-box">
@@ -79,12 +97,20 @@
         </div>
         <div class="formula-op">=</div>
         <div class="formula-box result">
-          <span class="formula-label">Total invertido del período</span>
+          <span class="formula-label">Total invertido (acumulado)</span>
           <strong>{{ d.totalInvertidoPeriodo | currency:'COP':'symbol':'1.0-0' }}</strong>
-          <small>Sin descontar la caja</small>
+          <small>Mercancía + gastos operativos</small>
         </div>
       </div>
 
+      <div class="history-line">
+        <span>Compras registradas (módulo Compras)</span>
+        <strong>{{ d.comprasRegistradas | currency:'COP':'symbol':'1.0-0' }}</strong>
+      </div>
+      <div class="history-line">
+        <span>Cargue inicial (no afecta la caja)</span>
+        <strong>{{ d.entradasIniciales | currency:'COP':'symbol':'1.0-0' }}</strong>
+      </div>
       <div class="history-line">
         <span>Inversión en mercancía acumulada</span>
         <strong>{{ d.inversionMercanciaTotal | currency:'COP':'symbol':'1.0-0' }}</strong>
@@ -224,12 +250,34 @@
       </div>
     </div>
 
+    <div class="panel" *ngIf="comprasPorProveedor().length > 0">
+      <div class="section-head">
+        <div class="section-icon"><mat-icon>storefront</mat-icon></div>
+        <div class="section-titles">
+          <span class="eyebrow">Proveedores</span>
+          <h2>Compras por proveedor</h2>
+        </div>
+      </div>
+      <div class="expense-list">
+        <div class="expense-item" *ngFor="let p of comprasPorProveedor()">
+          <div class="expense-top">
+            <span>{{ p.proveedor }}</span>
+            <span class="expense-monto">{{ p.monto | currency:'COP':'symbol':'1.0-0' }}</span>
+          </div>
+          <div class="expense-bar">
+            <div class="expense-fill" [style.width.%]="p.pct"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="panel note-panel">
       <mat-icon>info</mat-icon>
       <div>
-        <strong>Cómo se calcula:</strong> la inversión en mercancía suma las compras registradas y el valor
-        del cargue inicial. El valor del inventario actual se calcula con el stock vigente por costo. Los
-        gastos operativos (logística para surtir) se suman aparte y no se descuentan de la caja del vendedor.
+        <strong>Cómo se calcula:</strong> la inversión en mercancía suma las compras registradas y el cargue inicial
+        (una sola vez, sin duplicar). El valor del inventario actual se calcula con el stock vigente <strong>al costo de
+        compra</strong>, e incluye la mercancía que aún queda del cargue inicial más la comprada después. El valor
+        potencial de venta usa el precio de venta solo como referencia. El cargue inicial no descuenta de la caja.
       </div>
     </div>
   </ng-container>
