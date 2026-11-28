@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, OnInit, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormControl } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -208,14 +208,16 @@ export class VentaHistorialDialog implements OnInit {
                 <mat-form-field appearance="outline" class="flex-grow">
                   <mat-label>Nombre, referencia o código de barras</mat-label>
                   <input matInput
+                         #searchInput
                          [formControl]="searchControl"
                          placeholder="Ej: Sandalia, CHV-001..."
                          (keyup.enter)="agregarPorReferencia()">
                   <mat-icon matSuffix>search</mat-icon>
+                  <mat-hint>Escribe al menos 2 letras para ver los productos</mat-hint>
                 </mat-form-field>
               </div>
 
-              <div class="cat-chips" *ngIf="categorias().length > 0">
+              <div class="cat-chips" *ngIf="hayBusqueda() && categorias().length > 0">
                 <button type="button" class="cat-chip" [class.active]="!categoriaSeleccionada()" (click)="seleccionarCategoria(null)">
                   Todas
                 </button>
@@ -227,7 +229,7 @@ export class VentaHistorialDialog implements OnInit {
                 </button>
               </div>
 
-              <div class="product-grid" *ngIf="productosFiltrados().length > 0; else sinResultados">
+              <div class="product-grid" *ngIf="productosFiltrados().length > 0">
                 <div class="product-card" *ngFor="let p of productosFiltrados()" [class.sin-stock]="p.stockActual <= 0">
                   <div class="pc-img">
                     <img *ngIf="p.imagenUrl" [src]="p.imagenUrl" [alt]="p.nombre" (click)="abrirImagen(p.imagenUrl)" matTooltip="Ver foto ampliada">
@@ -244,20 +246,18 @@ export class VentaHistorialDialog implements OnInit {
                       {{ p.stockActual <= 0 ? 'Sin stock' : 'Stock: ' + p.stockActual }}
                     </span>
                   </div>
-                  <button mat-flat-button class="add-btn" (click)="agregarAlCarrito(p)" [disabled]="p.stockActual <= 0">
+                  <button mat-flat-button class="add-btn" (click)="seleccionarProducto(p)" [disabled]="p.stockActual <= 0">
                     <mat-icon>{{ p.stockActual <= 0 ? 'block' : 'add_shopping_cart' }}</mat-icon>
                     {{ p.stockActual <= 0 ? 'Agotado' : 'Agregar' }}
                   </button>
                 </div>
               </div>
 
-              <ng-template #sinResultados>
-                <div class="empty-search">
-                  <mat-icon>search_off</mat-icon>
-                  <p>No encontramos productos con esa búsqueda.</p>
-                  <small>Prueba con otro nombre o referencia, o toca "Todas".</small>
-                </div>
-              </ng-template>
+              <div class="empty-search" *ngIf="hayBusqueda() && productosFiltrados().length === 0">
+                <mat-icon>search_off</mat-icon>
+                <p>No encontramos productos con esa búsqueda.</p>
+                <small>Prueba con otro nombre o referencia.</small>
+              </div>
             </mat-card-content>
           </mat-card>
 
@@ -865,6 +865,8 @@ export class Ventas implements OnInit {
 
   private undoTimer: any;
 
+  @ViewChild('searchInput') searchInput?: ElementRef<HTMLInputElement>;
+
   metodosPago: MetodoPago[] = [];
   metodoPagoSeleccionado = 1;
   efectivoRecibido: number | null = null;
@@ -965,22 +967,44 @@ export class Ventas implements OnInit {
     const term = String(this.searchControl.value || '').trim().toLowerCase();
     const cat = this.categoriaSeleccionada();
 
-    let lista = this.todosLosProductos();
+    // No mostrar productos hasta que se escriba (evita saturar la pantalla)
+    if (term.length < 2) {
+      this.productosFiltrados.set([]);
+      return;
+    }
+
+    let lista = this.todosLosProductos().filter(p =>
+      (p.nombre || '').toLowerCase().includes(term) ||
+      (p.referencia || '').toLowerCase().includes(term)
+    );
     if (cat) {
       lista = lista.filter(p => (p.categoriaNombre || p.categoria?.nombre) === cat);
     }
-    if (term) {
-      lista = lista.filter(p =>
-        (p.nombre || '').toLowerCase().includes(term) ||
-        (p.referencia || '').toLowerCase().includes(term)
-      );
-    }
     this.productosFiltrados.set(lista);
+  }
+
+  hayBusqueda(): boolean {
+    return String(this.searchControl.value || '').trim().length >= 2;
   }
 
   seleccionarCategoria(categoria: string | null) {
     this.categoriaSeleccionada.set(categoria);
     this.actualizarFiltro();
+  }
+
+  seleccionarProducto(producto: Producto) {
+    const agregado = this.agregarAlCarrito(producto);
+    if (!agregado) return;
+
+    // Limpiar búsqueda y resultados para iniciar una nueva búsqueda
+    this.searchControl.setValue('', { emitEvent: false });
+    this.categoriaSeleccionada.set(null);
+    this.productosFiltrados.set([]);
+    this.enfocarBuscador();
+  }
+
+  private enfocarBuscador() {
+    setTimeout(() => this.searchInput?.nativeElement?.focus(), 0);
   }
 
   agregarPorReferencia() {
@@ -989,9 +1013,13 @@ export class Ventas implements OnInit {
 
     const exacto = this.todosLosProductos().find(p => (p.referencia || '').toLowerCase() === term);
     if (exacto) {
-      this.agregarAlCarrito(exacto);
-      this.searchControl.setValue('', { emitEvent: false });
-      this.actualizarFiltro();
+      const agregado = this.agregarAlCarrito(exacto);
+      if (agregado) {
+        this.searchControl.setValue('', { emitEvent: false });
+        this.categoriaSeleccionada.set(null);
+        this.productosFiltrados.set([]);
+        this.enfocarBuscador();
+      }
     } else {
       this.toast.warning('No encontramos esa referencia. Revisa el código.', 'Producto no encontrado');
     }
@@ -1026,10 +1054,10 @@ export class Ventas implements OnInit {
     });
   }
 
-  agregarAlCarrito(producto: Producto) {
+  agregarAlCarrito(producto: Producto): boolean {
     if (producto.stockActual <= 0) {
       this.toast.warning(`"${producto.nombre}" no tiene stock disponible.`, 'Sin stock');
-      return;
+      return false;
     }
 
     const actual = this.carrito();
@@ -1039,7 +1067,7 @@ export class Ventas implements OnInit {
     if (index >= 0) {
       if (actual[index].cantidadVenta >= producto.stockActual) {
         this.toast.warning(`No puedes agregar más de ${producto.stockActual} unidades de "${producto.nombre}".`, 'Límite de stock');
-        return;
+        return false;
       }
       actual[index].cantidadVenta += 1;
       nuevaCant = actual[index].cantidadVenta;
@@ -1053,6 +1081,7 @@ export class Ventas implements OnInit {
     } else {
       this.toast.success(`Agregado: ${producto.nombre}`, 'Añadido al carrito', 2000);
     }
+    return true;
   }
 
   modificarCantidad(item: ItemCarrito, cambio: number) {
