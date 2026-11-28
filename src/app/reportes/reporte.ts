@@ -8,10 +8,24 @@ export interface DashboardResponse {
   totalGastos: number;
   totalSueldos: number;
   gananciaNeta: number;
+  flujoCajaNetoGlobal: number;
+  utilidadNeta: number;
+  comprasMercancia: number;
+  ventasEfectivo: number;
+  ventasNoEfectivo: number;
+  gastosEfectivo: number;
+  gastosNoEfectivo: number;
+  comprasEfectivo: number;
+  comprasNoEfectivo: number;
+  cajaNetaEfectivo: number;
+  cajaNetaNoEfectivo: number;
   gananciaProductos: number;
   costoMercancia: number;
   cantidadVentas: number;
+  ticketPromedio: number;
+  margenPorcentaje: number;
   ventasPorMetodoPago: { [key: string]: number };
+  ventasPorVendedor: { [key: string]: number };
   ventasPorCategoria: { [key: string]: number };
   gananciasPorCategoria: { [key: string]: number };
   gastosPorCategoria: { [key: string]: number };
@@ -46,6 +60,7 @@ export interface GastoResponse {
   monto: number;
   descripcion: string;
   categoriaGastoNombre: string;
+  subcategoriaGastoNombre?: string;
   nombreUsuario: string;
   createdAt: string;
   fechaRegistroManual?: string;
@@ -62,11 +77,20 @@ export interface InversionProducto {
 export interface EstadisticasInversionResponse {
   gastosOperativos: number;
   inversionMercanciaPeriodo: number;
+  comprasRegistradas: number;
+  entradasIniciales: number;
   inversionMercanciaTotal: number;
   totalInvertidoPeriodo: number;
   totalInvertidoAcumulado: number;
+  valorInventarioActual: number;
+  valorInventarioVenta: number;
+  valorPotencialGanancia: number;
+  unidadesInventarioActual: number;
+  productosConStock: number;
   gastosOperativosPorSubcategoria: { [subcategoria: string]: number };
-  comprasPorProducto: InversionProducto[];
+  gastosOperativosDetalle: GastoResponse[];
+  comprasPorProveedor: { [proveedor: string]: number };
+  entradasInicialesPorProducto: InversionProducto[];
 }
 
 @Injectable({

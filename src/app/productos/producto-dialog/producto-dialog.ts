@@ -29,7 +29,7 @@ import { MatIconModule } from '@angular/material/icon';
     MatIconModule
   ],
   template: `
-    <h2 mat-dialog-title>{{ data ? 'Editar Producto' : 'Nuevo Producto' }}</h2>
+    <h2 mat-dialog-title>{{ esEdicion ? 'Editar Producto' : 'Nuevo Producto' }}</h2>
     <mat-dialog-content>
       <form [formGroup]="form">
         <div class="form-grid">
@@ -94,6 +94,7 @@ import { MatIconModule } from '@angular/material/icon';
             <mat-form-field appearance="outline">
               <mat-label>Stock Inicial</mat-label>
               <input matInput type="number" formControlName="stockActual">
+              <mat-hint *ngIf="cargaCerrada">El stock se gestiona desde Compras</mat-hint>
             </mat-form-field>
 
             <mat-form-field appearance="outline">
@@ -143,23 +144,30 @@ export class ProductoDialog implements OnInit {
   private cloudinaryService = inject(CloudinaryService);
   private snackBar = inject(ToastService);
   dialogRef = inject(MatDialogRef<ProductoDialog>);
-  data = inject(MAT_DIALOG_DATA);
+  private rawData = inject(MAT_DIALOG_DATA);
+
+  readonly producto: Producto | null =
+    this.rawData && typeof this.rawData === 'object' && 'producto' in this.rawData
+      ? this.rawData.producto
+      : this.rawData;
+  readonly cargaCerrada: boolean = !!this.rawData?.cargaCerrada;
+  readonly esEdicion: boolean = !!this.producto?.id;
 
   categorias: Categoria[] = [];
   uploading = false;
 
   form: FormGroup = this.fb.group({
-    nombre: [this.data?.nombre || '', Validators.required],
-    referencia: [this.data?.referencia || '', Validators.required],
-    categoriaId: [this.data?.categoriaId || this.data?.categoria?.id || '', Validators.required],
-    precioCompra: [this.data?.precioCompra || 0, [Validators.required, Validators.min(0)]],
-    precioVenta: [this.data?.precioVenta || 0, [Validators.required, Validators.min(0)]],
-    stockActual: [this.data?.stockActual || 0, [Validators.required, Validators.min(0)]],
-    stockMinimo: [this.data?.stockMinimo || 1, [Validators.required, Validators.min(0)]],
-    activo: [this.data?.activo ?? true],
-    imagenUrl: [this.data?.imagenUrl || ''],
-    talla: [this.data?.talla || ''],
-    descripcion: [this.data?.descripcion || '']
+    nombre: [this.producto?.nombre || '', Validators.required],
+    referencia: [this.producto?.referencia || '', Validators.required],
+    categoriaId: [this.producto?.categoriaId || this.producto?.categoria?.id || '', Validators.required],
+    precioCompra: [this.producto?.precioCompra || 0, [Validators.required, Validators.min(0)]],
+    precioVenta: [this.producto?.precioVenta || 0, [Validators.required, Validators.min(0)]],
+    stockActual: [{ value: this.producto?.stockActual || 0, disabled: this.cargaCerrada }, [Validators.required, Validators.min(0)]],
+    stockMinimo: [this.producto?.stockMinimo || 1, [Validators.required, Validators.min(0)]],
+    activo: [this.producto?.activo ?? true],
+    imagenUrl: [this.producto?.imagenUrl || ''],
+    talla: [this.producto?.talla || ''],
+    descripcion: [this.producto?.descripcion || '']
   });
 
   ngOnInit() {
@@ -170,7 +178,7 @@ export class ProductoDialog implements OnInit {
 
   onSave() {
     if (this.form.valid) {
-      this.dialogRef.close(this.form.value);
+      this.dialogRef.close(this.form.getRawValue());
     }
   }
 
