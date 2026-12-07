@@ -107,6 +107,15 @@ import { CompraMercanciaRequest, MetodoPagoCompra } from '../compra-mercancia';
             </button>
 
             <div class="linea-campos">
+              <mat-form-field appearance="outline" floatLabel="always" class="talla-field">
+                <mat-label>Talla</mat-label>
+                <mat-select formControlName="tallaId">
+                  <mat-option *ngFor="let t of tallasDe(linea.value.productoId)" [value]="t.id">
+                    {{ t.talla }} · stock {{ t.stockActual }}
+                  </mat-option>
+                </mat-select>
+              </mat-form-field>
+
               <mat-form-field appearance="outline" floatLabel="always">
                 <mat-label>Cantidad</mat-label>
                 <input matInput type="number" min="1" formControlName="cantidad">
@@ -177,7 +186,7 @@ import { CompraMercanciaRequest, MetodoPagoCompra } from '../compra-mercancia';
     .producto-field { grid-area: producto; }
     .remove-btn { grid-area: remove; justify-self: end; align-self: center; color: #c62828; }
     .linea-campos { grid-area: campos; display: grid;
-                    grid-template-columns: 92px 160px 170px minmax(120px, 1fr);
+                    grid-template-columns: 110px 92px 160px 170px minmax(120px, 1fr);
                     gap: 10px; align-items: center; }
     @media (max-width: 680px) {
       .linea-campos { grid-template-columns: 1fr 1fr; }
@@ -235,13 +244,16 @@ export class CompraMercanciaDialog implements OnInit {
   crearNuevoProducto() {
     const dialogRef = this.dialog.open(ProductoDialog, {
       width: '500px',
-      data: null
+      data: { producto: null, cargaCerrada: true }
     });
 
     dialogRef.afterClosed().subscribe((result: any) => {
       if (!result) return;
       // El stock inicial se gestiona a través de la compra
       result.stockActual = 0;
+      if (Array.isArray(result.tallas)) {
+        result.tallas = result.tallas.map((t: any) => ({ ...t, stockActual: 0 }));
+      }
       this.productoService.crear(result).subscribe({
         next: (nuevo) => {
           this.toast.success(`Producto "${nuevo.nombre}" creado exitosamente.`, 'Producto Creado');
@@ -257,10 +269,16 @@ export class CompraMercanciaDialog implements OnInit {
   private crearLinea(): FormGroup {
     return this.fb.group({
       productoId: [null, Validators.required],
+      tallaId: [null, Validators.required],
       cantidad: [1, [Validators.required, Validators.min(1)]],
       costoUnitario: [null, [Validators.required, Validators.min(1)]],
       precioVenta: [null, [Validators.min(0)]]
     });
+  }
+
+  tallasDe(productoId: number | null): { id?: number; talla: string; stockActual: number; activo?: boolean }[] {
+    const producto = this.productos.find(p => p.id === Number(productoId));
+    return (producto?.tallas || []).filter(t => t.activo !== false);
   }
 
   agregarLinea() {
@@ -279,6 +297,8 @@ export class CompraMercanciaDialog implements OnInit {
     if (producto) {
       linea.get('costoUnitario')?.setValue(producto.precioCompra);
       linea.get('precioVenta')?.setValue(producto.precioVenta ?? null);
+      const tallas = (producto.tallas || []).filter(t => t.activo !== false);
+      linea.get('tallaId')?.setValue(tallas.length > 0 ? tallas[0].id : null);
     }
   }
 
@@ -303,6 +323,7 @@ export class CompraMercanciaDialog implements OnInit {
       metodoPago: this.form.value.metodoPago,
       lineas: this.lineas.controls.map((control: any) => ({
         productoId: Number(control.value.productoId),
+        tallaId: Number(control.value.tallaId),
         cantidad: Number(control.value.cantidad),
         costoUnitario: Number(control.value.costoUnitario),
         precioVenta: this.numeroOpcional(control.value.precioVenta)
