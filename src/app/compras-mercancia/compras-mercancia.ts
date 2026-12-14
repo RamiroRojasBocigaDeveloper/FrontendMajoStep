@@ -354,7 +354,8 @@ export class ComprasMercancia implements OnInit {
     const ref = this.dialog.open(CompraMercanciaDialog, {
       width: '880px',
       maxWidth: '96vw',
-      disableClose: true
+      maxHeight: '92vh',
+      autoFocus: false
     });
 
     ref.afterClosed().subscribe((request: CompraMercanciaRequest | undefined) => {
