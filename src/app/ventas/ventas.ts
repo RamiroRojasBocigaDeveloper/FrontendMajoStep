@@ -1029,8 +1029,7 @@ export class Ventas implements OnInit {
   }
 
   seleccionarProducto(producto: Producto) {
-    const tallas = (producto.tallas || [])
-      .filter(t => t.activo !== false && Number(t.stockActual) > 0);
+    const tallas = this.tallasConStockDisponible(producto);
 
     if (!producto.tallas || producto.tallas.length === 0) {
       // Producto legado sin variantes: se vende por stock total.
@@ -1039,7 +1038,7 @@ export class Ventas implements OnInit {
     }
 
     if (tallas.length === 0) {
-      this.toast.warning(`"${producto.nombre}" no tiene tallas con stock disponible.`, 'Sin stock');
+      this.toast.warning(`"${producto.nombre}" ya no tiene tallas con stock disponible.`, 'Sin stock');
       return;
     }
 
@@ -1160,26 +1159,84 @@ export class Ventas implements OnInit {
   }
 
   modificarCantidad(item: ItemCarrito, cambio: number) {
+    if (cambio > 0) {
+      this.agregarUnidad(item);
+      return;
+    }
+
     const actual = this.carrito();
     const index = actual.findIndex(p => this.mismaLinea(p, item.id, item.tallaId ?? null));
     if (index >= 0) {
       const nuevaCant = actual[index].cantidadVenta + cambio;
-
-      if (cambio > 0 && actual[index].cantidadVenta >= actual[index].stockActual) {
-        this.toast.warning(`Stock máximo alcanzado para "${actual[index].nombre}" (${actual[index].stockActual} und.).`, 'Límite de stock');
-        return;
-      }
-
       if (nuevaCant > 0) {
         actual[index].cantidadVenta = nuevaCant;
         this.carrito.set([...actual]);
-
-        if (nuevaCant === actual[index].stockActual && cambio > 0) {
-          this.toast.warning(`"${actual[index].nombre}" llegó al límite del stock (${actual[index].stockActual} und.).`, 'Última unidad');
-        }
       } else {
         this.eliminarItem(actual[index]);
       }
+    }
+  }
+
+  private agregarUnidad(item: ItemCarrito) {
+    const tallas = this.tallasConStockDisponible(item);
+
+    if (!item.tallas || item.tallas.length === 0) {
+      this.incrementarLinea(item);
+      return;
+    }
+
+    if (tallas.length === 0) {
+      this.toast.warning(`"${item.nombre}" ya no tiene stock disponible en sus tallas.`, 'Sin stock');
+      return;
+    }
+
+    if (tallas.length === 1) {
+      const unica = tallas[0];
+      if ((unica.id ?? null) === (item.tallaId ?? null)) {
+        this.incrementarLinea(item);
+      } else {
+        this.agregarAlCarrito(item as Producto, unica);
+      }
+      return;
+    }
+
+    const producto = item as Producto;
+    const ref = this.dialog.open(TallaSelectDialog, {
+      width: '380px',
+      data: { producto, tallas }
+    });
+    ref.afterClosed().subscribe((talla: TallaProducto | undefined) => {
+      if (talla) this.agregarAlCarrito(producto, talla);
+    });
+  }
+
+  private tallasConStockDisponible(producto: { id?: number; tallas?: TallaProducto[] }): TallaProducto[] {
+    const carrito = this.carrito();
+    return (producto.tallas || [])
+      .filter(t => t.activo !== false && Number(t.stockActual) > 0)
+      .filter(t => {
+        const enCarrito = carrito
+          .filter(l => l.id === producto.id && (l.tallaId ?? null) === (t.id ?? null))
+          .reduce((sum, l) => sum + l.cantidadVenta, 0);
+        return enCarrito < Number(t.stockActual);
+      });
+  }
+
+  private incrementarLinea(item: ItemCarrito) {
+    const actual = this.carrito();
+    const index = actual.findIndex(p => this.mismaLinea(p, item.id, item.tallaId ?? null));
+    if (index < 0) {
+      return;
+    }
+    const linea = actual[index];
+    if (linea.cantidadVenta >= linea.stockActual) {
+      this.toast.warning(`Stock máximo alcanzado para "${linea.nombre}" (${linea.stockActual} und.).`, 'Límite de stock');
+      return;
+    }
+    linea.cantidadVenta += 1;
+    this.carrito.set([...actual]);
+    if (linea.cantidadVenta === linea.stockActual) {
+      this.toast.warning(`"${linea.nombre}" llegó al límite del stock (${linea.stockActual} und.).`, 'Última unidad');
     }
   }
 
