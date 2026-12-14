@@ -5,6 +5,7 @@ import { MatDialogModule, MatDialogRef, MatDialog } from '@angular/material/dial
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -25,12 +26,18 @@ import { CompraMercanciaRequest, MetodoPagoCompra } from '../compra-mercancia';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatAutocompleteModule,
     MatButtonModule,
     MatIconModule,
     MatDatepickerModule
   ],
   template: `
-    <h2 mat-dialog-title>Nueva compra de mercancía</h2>
+    <h2 mat-dialog-title class="dialog-title">
+      <span>Nueva compra de mercancía</span>
+      <button mat-icon-button type="button" class="close-btn" (click)="cancelar()" aria-label="Cerrar">
+        <mat-icon>close</mat-icon>
+      </button>
+    </h2>
 
     <mat-dialog-content>
       <form [formGroup]="form" class="compra-form">
@@ -87,18 +94,50 @@ import { CompraMercanciaRequest, MetodoPagoCompra } from '../compra-mercancia';
           </div>
         </div>
 
+        <div class="carga-info" *ngIf="cargandoProductos">
+          <mat-icon>hourglass_empty</mat-icon>
+          <span>Cargando productos…</span>
+        </div>
+
+        <div class="carga-error" *ngIf="errorProductos">
+          <mat-icon>error_outline</mat-icon>
+          <span>{{ errorProductos }}</span>
+          <button mat-stroked-button type="button" (click)="cargarProductos()">
+            <mat-icon>refresh</mat-icon> Reintentar
+          </button>
+        </div>
+
+        <div class="carga-info" *ngIf="!cargandoProductos && !errorProductos && productos.length === 0">
+          <mat-icon>inventory_2</mat-icon>
+          <span>No hay productos activos para comprar.</span>
+        </div>
+
         <div formArrayName="lineas" class="lineas">
           <div class="linea" *ngFor="let linea of lineas.controls; let i = index" [formGroupName]="i">
             <div class="linea-num">{{ i + 1 }}</div>
 
             <mat-form-field appearance="outline" class="producto-field">
               <mat-label>Producto</mat-label>
-              <mat-select formControlName="productoId" (selectionChange)="onProductoChange(i)">
-                <mat-option *ngFor="let p of productos" [value]="p.id">
+              <input matInput formControlName="producto"
+                     [matAutocomplete]="autoProd"
+                     placeholder="Escribe nombre o referencia"
+                     (input)="onProductoInput(i)">
+              <mat-autocomplete #autoProd="matAutocomplete"
+                                [displayWith]="mostrarProducto"
+                                (optionSelected)="onProductoSeleccionado(i, $event.option.value)">
+                <mat-option *ngFor="let p of productosFiltrados(linea.value.producto)" [value]="p">
                   {{ p.nombre }} ({{ p.referencia }}) · stock {{ p.stockActual }}
                 </mat-option>
-              </mat-select>
+              </mat-autocomplete>
             </mat-form-field>
+
+            <button mat-icon-button type="button" class="add-talla-btn"
+                    [disabled]="!linea.value.productoId"
+                    (click)="agregarMismaReferencia(i)"
+                    title="Agregar otra talla de este producto"
+                    aria-label="Agregar otra talla de este producto">
+              <mat-icon>playlist_add</mat-icon>
+            </button>
 
             <button mat-icon-button type="button" class="remove-btn"
                     [disabled]="lineas.length === 1"
@@ -109,11 +148,17 @@ import { CompraMercanciaRequest, MetodoPagoCompra } from '../compra-mercancia';
             <div class="linea-campos">
               <mat-form-field appearance="outline" floatLabel="always" class="talla-field">
                 <mat-label>Talla</mat-label>
-                <mat-select formControlName="tallaId">
-                  <mat-option *ngFor="let t of tallasDe(linea.value.productoId)" [value]="t.id">
+                <input matInput formControlName="talla"
+                       [matAutocomplete]="autoTalla"
+                       placeholder="Elige o escribe una nueva"
+                       (input)="onTallaInput(i)">
+                <mat-autocomplete #autoTalla="matAutocomplete"
+                                  [displayWith]="mostrarTalla"
+                                  (optionSelected)="onTallaSeleccionada(i, $event.option.value)">
+                  <mat-option *ngFor="let t of tallasDe(linea.value.productoId)" [value]="t">
                     {{ t.talla }} · stock {{ t.stockActual }}
                   </mat-option>
-                </mat-select>
+                </mat-autocomplete>
               </mat-form-field>
 
               <mat-form-field appearance="outline" floatLabel="always">
@@ -150,6 +195,10 @@ import { CompraMercanciaRequest, MetodoPagoCompra } from '../compra-mercancia';
     </mat-dialog-content>
 
     <mat-dialog-actions class="acciones">
+      <button mat-stroked-button type="button" class="add-btn" (click)="agregarLinea()">
+        <mat-icon>add</mat-icon> Agregar fila
+      </button>
+      <span class="spacer"></span>
       <button mat-button type="button" (click)="cancelar()">Cancelar</button>
       <button mat-flat-button class="save-btn" type="button"
               [disabled]="form.invalid || lineas.length === 0"
@@ -159,7 +208,9 @@ import { CompraMercanciaRequest, MetodoPagoCompra } from '../compra-mercancia';
     </mat-dialog-actions>
   `,
   styles: [`
-    mat-dialog-content { max-height: 72vh; }
+    mat-dialog-content { max-height: 60vh; overflow-y: auto; }
+    .dialog-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .close-btn { margin-left: auto; color: #666; }
     .compra-form { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
@@ -173,10 +224,10 @@ import { CompraMercanciaRequest, MetodoPagoCompra } from '../compra-mercancia';
     .lineas-head h3 { margin: 0; font-size: 1.05rem; }
     .eyebrow { font-size: 0.72rem; text-transform: uppercase; color: #999; font-weight: 700; }
     .lineas { display: flex; flex-direction: column; gap: 6px; }
-    .linea { display: grid; grid-template-columns: 28px minmax(0, 1fr) 40px;
+    .linea { display: grid; grid-template-columns: 28px minmax(0, 1fr) 40px 40px;
              grid-template-areas:
-               "num producto remove"
-               ". campos campos";
+               "num producto addtalla remove"
+               ". campos campos campos";
              gap: 6px 10px; align-items: start; background: #fafafa; border: 1px solid #eee;
              border-radius: 12px; padding: 10px 12px; }
     .linea-num { grid-area: num; width: 24px; height: 24px; border-radius: 50%;
@@ -184,6 +235,7 @@ import { CompraMercanciaRequest, MetodoPagoCompra } from '../compra-mercancia';
                  align-items: center; justify-content: center; align-self: center;
                  font-size: 0.75rem; font-weight: 800; }
     .producto-field { grid-area: producto; }
+    .add-talla-btn { grid-area: addtalla; justify-self: end; align-self: center; color: #2e7d32; }
     .remove-btn { grid-area: remove; justify-self: end; align-self: center; color: #c62828; }
     .linea-campos { grid-area: campos; display: grid;
                     grid-template-columns: 110px 92px 160px 170px minmax(120px, 1fr);
@@ -198,8 +250,18 @@ import { CompraMercanciaRequest, MetodoPagoCompra } from '../compra-mercancia';
                  padding: 12px 16px; background: #fdf5f5; border-radius: 10px;
                  margin-top: 6px; font-weight: 700; color: #333; }
     .total-row strong { font-size: 1.25rem; color: var(--primary-pink); }
-    .acciones { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; }
+    .acciones { display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+                padding: 12px 16px; position: sticky; bottom: 0; background: #fff;
+                border-top: 1px solid #eee; z-index: 2; }
+    .acciones .spacer { flex: 1 1 auto; }
+    .acciones .add-btn { border-color: #2e7d32 !important; color: #2e7d32 !important; }
     .save-btn { background: var(--primary-pink) !important; color: #fff !important; }
+    .carga-info, .carga-error { display: flex; align-items: center; gap: 8px; border-radius: 10px;
+                                padding: 8px 12px; font-size: 0.85rem; }
+    .carga-info { background: #eef3fb; color: #4a5a72; }
+    .carga-error { background: #fdecea; color: #b3261e; border: 1px solid #f5c2bd; }
+    .carga-error span { flex: 1; }
+    .carga-info mat-icon, .carga-error mat-icon { font-size: 20px; width: 20px; height: 20px; }
   `]
 })
 export class CompraMercanciaDialog implements OnInit {
@@ -210,6 +272,8 @@ export class CompraMercanciaDialog implements OnInit {
   private dialogRef = inject(MatDialogRef<CompraMercanciaDialog>);
 
   productos: Producto[] = [];
+  cargandoProductos = false;
+  errorProductos = '';
 
   form: FormGroup = this.fb.group({
     fecha: [new Date(), Validators.required],
@@ -228,16 +292,28 @@ export class CompraMercanciaDialog implements OnInit {
   }
 
   cargarProductos(seleccionarId?: number) {
+    this.cargandoProductos = true;
+    this.errorProductos = '';
     this.productoService.obtenerTodos().subscribe({
       next: (res) => {
         this.productos = res.filter(p => p.activo !== false);
+        this.cargandoProductos = false;
         if (seleccionarId && this.lineas.length > 0) {
-          const ultimaLinea = this.lineas.at(this.lineas.length - 1) as FormGroup;
-          ultimaLinea.get('productoId')?.setValue(seleccionarId);
-          this.onProductoChange(this.lineas.length - 1);
+          const idx = this.lineas.length - 1;
+          const ultimaLinea = this.lineas.at(idx) as FormGroup;
+          ultimaLinea.get('productoId')?.setValue(Number(seleccionarId));
+          const producto = this.productos.find(p => p.id === Number(seleccionarId));
+          if (producto) {
+            ultimaLinea.get('producto')?.setValue(producto);
+          }
+          this.onProductoChange(idx);
         }
       },
-      error: () => this.productos = []
+      error: () => {
+        this.productos = [];
+        this.cargandoProductos = false;
+        this.errorProductos = 'No se pudieron cargar los productos. Verifica tu conexión e inténtalo de nuevo.';
+      }
     });
   }
 
@@ -268,8 +344,10 @@ export class CompraMercanciaDialog implements OnInit {
 
   private crearLinea(): FormGroup {
     return this.fb.group({
+      producto: [null],
       productoId: [null, Validators.required],
-      tallaId: [null, Validators.required],
+      talla: ['', Validators.required],
+      tallaId: [null],
       cantidad: [1, [Validators.required, Validators.min(1)]],
       costoUnitario: [null, [Validators.required, Validators.min(1)]],
       precioVenta: [null, [Validators.min(0)]]
@@ -285,6 +363,19 @@ export class CompraMercanciaDialog implements OnInit {
     this.lineas.push(this.crearLinea());
   }
 
+  agregarMismaReferencia(index: number) {
+    const linea = this.lineas.at(index) as FormGroup;
+    const producto = linea.get('producto')?.value;
+    if (!producto || typeof producto !== 'object') {
+      return;
+    }
+    this.lineas.push(this.crearLinea());
+    const nueva = this.lineas.at(this.lineas.length - 1) as FormGroup;
+    nueva.get('producto')?.setValue(producto);
+    nueva.get('productoId')?.setValue(producto.id);
+    this.onProductoChange(this.lineas.length - 1);
+  }
+
   quitarLinea(index: number) {
     if (this.lineas.length > 1) {
       this.lineas.removeAt(index);
@@ -293,13 +384,105 @@ export class CompraMercanciaDialog implements OnInit {
 
   onProductoChange(index: number) {
     const linea = this.lineas.at(index) as FormGroup;
-    const producto = this.productos.find(p => p.id === Number(linea.get('productoId')?.value));
-    if (producto) {
-      linea.get('costoUnitario')?.setValue(producto.precioCompra);
-      linea.get('precioVenta')?.setValue(producto.precioVenta ?? null);
-      const tallas = (producto.tallas || []).filter(t => t.activo !== false);
-      linea.get('tallaId')?.setValue(tallas.length > 0 ? tallas[0].id : null);
+    const productoId = Number(linea.get('productoId')?.value);
+    const producto = this.productos.find(p => p.id === productoId);
+    if (!producto) {
+      return;
     }
+    linea.get('costoUnitario')?.setValue(producto.precioCompra);
+    linea.get('precioVenta')?.setValue(producto.precioVenta ?? null);
+    const tallas = (producto.tallas || []).filter(t => t.activo !== false);
+    const usadas = this.tallasUsadas(productoId, index);
+    const libre = tallas.find(t => t.id != null && !usadas.has(Number(t.id)));
+    linea.get('tallaId')?.setValue(libre ? libre.id : null);
+    linea.get('talla')?.setValue(libre ? libre : '');
+  }
+
+  onProductoInput(index: number) {
+    const linea = this.lineas.at(index) as FormGroup;
+    const valor = linea.get('producto')?.value;
+    if (!valor || typeof valor !== 'object') {
+      linea.get('productoId')?.setValue(null);
+      linea.get('tallaId')?.setValue(null);
+      linea.get('talla')?.setValue('');
+    }
+  }
+
+  onProductoSeleccionado(index: number, producto: Producto) {
+    if (!producto || typeof producto !== 'object') {
+      return;
+    }
+    const linea = this.lineas.at(index) as FormGroup;
+    linea.get('productoId')?.setValue(producto.id);
+    linea.get('producto')?.setValue(producto);
+    this.onProductoChange(index);
+  }
+
+  onTallaSeleccionada(index: number, talla: any) {
+    if (!talla || typeof talla !== 'object') {
+      return;
+    }
+    const linea = this.lineas.at(index) as FormGroup;
+    linea.get('tallaId')?.setValue(talla.id ?? null);
+    linea.get('talla')?.setValue(talla);
+  }
+
+  onTallaInput(index: number) {
+    const linea = this.lineas.at(index) as FormGroup;
+    const valor = linea.get('talla')?.value;
+    if (typeof valor === 'string') {
+      linea.get('tallaId')?.setValue(null);
+    }
+  }
+
+  mostrarTalla(valor: any): string {
+    if (!valor) {
+      return '';
+    }
+    if (typeof valor === 'string') {
+      return valor;
+    }
+    return valor.talla ?? '';
+  }
+
+  productosFiltrados(valor: any): Producto[] {
+    const texto = typeof valor === 'string' ? valor : this.mostrarProducto(valor);
+    const termino = (texto || '').trim().toLowerCase();
+    const activos = this.productos.filter(p => p.activo !== false);
+    if (!termino) {
+      return activos.slice(0, 50);
+    }
+    return activos.filter(p =>
+      (p.nombre || '').toLowerCase().includes(termino) ||
+      (p.referencia || '').toLowerCase().includes(termino)
+    ).slice(0, 50);
+  }
+
+  mostrarProducto(valor: any): string {
+    if (!valor) {
+      return '';
+    }
+    if (typeof valor === 'string') {
+      return valor;
+    }
+    return `${valor.nombre} (${valor.referencia})`;
+  }
+
+  private tallasUsadas(productoId: number, exceptoIndex: number): Set<number> {
+    const usadas = new Set<number>();
+    this.lineas.controls.forEach((control, idx) => {
+      if (idx === exceptoIndex) {
+        return;
+      }
+      const grupo = control as FormGroup;
+      if (Number(grupo.get('productoId')?.value) === productoId) {
+        const tallaId = grupo.get('tallaId')?.value;
+        if (tallaId != null) {
+          usadas.add(Number(tallaId));
+        }
+      }
+    });
+    return usadas;
   }
 
   subtotalLinea(index: number): number {
@@ -321,13 +504,25 @@ export class CompraMercanciaDialog implements OnInit {
       proveedor: this.limpiar(this.form.value.proveedor),
       descripcion: this.limpiar(this.form.value.descripcion),
       metodoPago: this.form.value.metodoPago,
-      lineas: this.lineas.controls.map((control: any) => ({
-        productoId: Number(control.value.productoId),
-        tallaId: Number(control.value.tallaId),
-        cantidad: Number(control.value.cantidad),
-        costoUnitario: Number(control.value.costoUnitario),
-        precioVenta: this.numeroOpcional(control.value.precioVenta)
-      }))
+      lineas: this.lineas.controls.map((control: any) => {
+        const valorTalla = control.value.talla;
+        let tallaId: number | undefined;
+        let talla: string | undefined;
+        if (valorTalla && typeof valorTalla === 'object') {
+          tallaId = valorTalla.id != null ? Number(valorTalla.id) : undefined;
+          talla = valorTalla.talla;
+        } else if (typeof valorTalla === 'string' && valorTalla.trim()) {
+          talla = valorTalla.trim();
+        }
+        return {
+          productoId: Number(control.value.productoId),
+          tallaId,
+          talla,
+          cantidad: Number(control.value.cantidad),
+          costoUnitario: Number(control.value.costoUnitario),
+          precioVenta: this.numeroOpcional(control.value.precioVenta)
+        };
+      })
     };
 
     this.dialogRef.close(request);

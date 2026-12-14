@@ -31,7 +31,8 @@ export interface CompraMercancia {
 
 export interface DetalleCompraRequest {
   productoId: number;
-  tallaId: number;
+  tallaId?: number;
+  talla?: string;
   cantidad: number;
   costoUnitario: number;
   precioVenta?: number;
