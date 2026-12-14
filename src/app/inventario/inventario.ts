@@ -7,6 +7,7 @@ export type TipoMovimiento = 'ENTRADA' | 'SALIDA' | 'AJUSTE';
 
 export interface MovimientoInventarioRequest {
   productoId: number;
+  tallaId?: number;
   tipo: TipoMovimiento;
   cantidad: number;
   motivo: string;
@@ -16,6 +17,8 @@ export interface MovimientoInventarioRequest {
 export interface MovimientoInventarioResponse {
   id: number;
   productoNombre: string;
+  tallaId?: number;
+  talla?: string;
   tipo: TipoMovimiento;
   cantidad: number;
   motivo: string;

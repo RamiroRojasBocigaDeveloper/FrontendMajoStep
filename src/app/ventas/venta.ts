@@ -5,6 +5,7 @@ import { environment } from '../../environments/environment';
 
 export interface DetalleVentaRequest {
   productoId: number;
+  tallaId?: number;
   cantidad: number;
   precioUnitario?: number;
 }

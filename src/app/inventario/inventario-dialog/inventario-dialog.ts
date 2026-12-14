@@ -35,6 +35,15 @@ import { Producto } from '../../productos/producto';
             </mat-select>
           </mat-form-field>
 
+          <mat-form-field appearance="outline" *ngIf="tallasDisponibles.length">
+            <mat-label>Talla</mat-label>
+            <mat-select formControlName="tallaId">
+              <mat-option *ngFor="let t of tallasDisponibles" [value]="t.id">
+                {{ t.talla }} (stock: {{ t.stockActual }})
+              </mat-option>
+            </mat-select>
+          </mat-form-field>
+
           <mat-form-field appearance="outline">
             <mat-label>Cantidad</mat-label>
             <input matInput type="number" formControlName="cantidad">
@@ -86,13 +95,22 @@ export class InventarioDialog {
 
   form: FormGroup = this.fb.group({
     tipo: ['ENTRADA', Validators.required],
+    tallaId: [null],
     cantidad: [null, [Validators.required, Validators.min(1)]],
     motivo: ['', [Validators.required, Validators.maxLength(100)]],
     nuevoPrecioCompra: [null],
     nuevoPrecioVenta: [null]
   });
 
+  get tallasDisponibles() {
+    return (this.data?.producto?.tallas || []).filter((t: any) => t.activo !== false);
+  }
+
   constructor() {
+    if (this.tallasDisponibles.length) {
+      this.form.get('tallaId')!.setValidators(Validators.required);
+      this.form.get('tallaId')!.updateValueAndValidity();
+    }
     this.form.get('tipo')!.valueChanges.subscribe((tipo) => this.aplicarValidadoresCosto(tipo));
     this.aplicarValidadoresCosto(this.form.get('tipo')!.value);
   }

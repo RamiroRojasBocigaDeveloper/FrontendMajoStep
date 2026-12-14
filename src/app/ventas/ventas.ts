@@ -14,7 +14,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
-import { ProductoService, Producto } from '../productos/producto';
+import { ProductoService, Producto, TallaProducto } from '../productos/producto';
 import { VentaService } from './venta';
 import { MetodoPagoService, MetodoPago } from './metodo-pago';
 import { AuthService } from '../auth/auth';
@@ -31,6 +31,41 @@ interface ItemCarrito extends Producto {
   cantidadVenta: number;
   precioUnitario: number;
   editandoPrecio?: boolean;
+  tallaId?: number;
+  talla?: string;
+}
+
+@Component({
+  selector: 'app-talla-select-dialog',
+  standalone: true,
+  imports: [CommonModule, MatDialogModule, MatButtonModule, MatIconModule],
+  template: `
+    <h2 mat-dialog-title>Elige la talla</h2>
+    <mat-dialog-content>
+      <p class="talla-prod">{{ data.producto.nombre }}</p>
+      <div class="talla-grid">
+        <button mat-stroked-button type="button" class="talla-btn" *ngFor="let t of data.tallas" (click)="elegir(t)">
+          <span class="talla-num">{{ t.talla }}</span>
+          <span class="talla-stock">Stock: {{ t.stockActual }}</span>
+        </button>
+      </div>
+    </mat-dialog-content>
+  `,
+  styles: [`
+    .talla-prod { font-weight: 700; color: #333; margin: 0 0 12px; }
+    .talla-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 10px; }
+    .talla-btn { display: flex; flex-direction: column; padding: 10px 6px; height: auto; border-radius: 12px; }
+    .talla-num { font-size: 20px; font-weight: 800; color: var(--primary-pink); }
+    .talla-stock { font-size: 11px; color: #777; }
+  `]
+})
+export class TallaSelectDialog {
+  data = inject(MAT_DIALOG_DATA) as { producto: Producto; tallas: TallaProducto[] };
+  private dialogRef = inject(MatDialogRef<TallaSelectDialog>);
+
+  elegir(talla: TallaProducto) {
+    this.dialogRef.close(talla);
+  }
 }
 
 @Component({
@@ -279,7 +314,7 @@ export class VentaHistorialDialog implements OnInit {
                     <div class="prod-cell">
                       <img *ngIf="item.imagenUrl" [src]="item.imagenUrl" class="cart-thumb" (click)="abrirImagen(item.imagenUrl)" matTooltip="Ver foto ampliada">
                       <mat-icon *ngIf="!item.imagenUrl" class="cart-thumb-placeholder">image</mat-icon>
-                      <span>{{ item.nombre }}</span>
+                      <span>{{ item.nombre }}<span class="cart-talla" *ngIf="item.talla"> · Talla {{ item.talla }}</span></span>
                     </div>
                   </td>
                 </ng-container>
@@ -698,6 +733,7 @@ export class VentaHistorialDialog implements OnInit {
     }
     ::ng-deep td.mat-mdc-cell { color: var(--dark-text) !important; font-size: 15px; }
     .prod-cell { display: flex; align-items: center; gap: 10px; }
+    .cart-talla { color: var(--primary-pink); font-weight: 700; }
     .cart-thumb { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; cursor: pointer; transition: transform 0.2s; border: 1px solid #eee; }
     .cart-thumb:hover { transform: scale(1.1); box-shadow: 0 4px 10px rgba(0,0,0,0.15); }
     .cart-thumb-placeholder { width: 40px; height: 40px; font-size: 40px; color: #ccc; }
@@ -993,7 +1029,36 @@ export class Ventas implements OnInit {
   }
 
   seleccionarProducto(producto: Producto) {
-    const agregado = this.agregarAlCarrito(producto);
+    const tallas = (producto.tallas || [])
+      .filter(t => t.activo !== false && Number(t.stockActual) > 0);
+
+    if (!producto.tallas || producto.tallas.length === 0) {
+      // Producto legado sin variantes: se vende por stock total.
+      this.finalizarSeleccion(producto, null);
+      return;
+    }
+
+    if (tallas.length === 0) {
+      this.toast.warning(`"${producto.nombre}" no tiene tallas con stock disponible.`, 'Sin stock');
+      return;
+    }
+
+    if (tallas.length === 1) {
+      this.finalizarSeleccion(producto, tallas[0]);
+      return;
+    }
+
+    const ref = this.dialog.open(TallaSelectDialog, {
+      width: '380px',
+      data: { producto, tallas }
+    });
+    ref.afterClosed().subscribe((talla: TallaProducto | undefined) => {
+      if (talla) this.finalizarSeleccion(producto, talla);
+    });
+  }
+
+  private finalizarSeleccion(producto: Producto, talla: TallaProducto | null) {
+    const agregado = this.agregarAlCarrito(producto, talla);
     if (!agregado) return;
 
     // Limpiar búsqueda y resultados para iniciar una nueva búsqueda
@@ -1013,13 +1078,7 @@ export class Ventas implements OnInit {
 
     const exacto = this.todosLosProductos().find(p => (p.referencia || '').toLowerCase() === term);
     if (exacto) {
-      const agregado = this.agregarAlCarrito(exacto);
-      if (agregado) {
-        this.searchControl.setValue('', { emitEvent: false });
-        this.categoriaSeleccionada.set(null);
-        this.productosFiltrados.set([]);
-        this.enfocarBuscador();
-      }
+      this.seleccionarProducto(exacto);
     } else {
       this.toast.warning('No encontramos esa referencia. Revisa el código.', 'Producto no encontrado');
     }
@@ -1054,39 +1113,55 @@ export class Ventas implements OnInit {
     });
   }
 
-  agregarAlCarrito(producto: Producto): boolean {
-    if (producto.stockActual <= 0) {
-      this.toast.warning(`"${producto.nombre}" no tiene stock disponible.`, 'Sin stock');
+  private mismaLinea(item: ItemCarrito, productoId?: number, tallaId?: number | null): boolean {
+    return item.id === productoId && (item.tallaId ?? null) === (tallaId ?? null);
+  }
+
+  agregarAlCarrito(producto: Producto, talla?: TallaProducto | null): boolean {
+    const stock = talla ? Number(talla.stockActual) : Number(producto.stockActual);
+    const etiqueta = talla ? `${producto.nombre} (talla ${talla.talla})` : producto.nombre;
+
+    if (!stock || stock <= 0) {
+      this.toast.warning(`"${etiqueta}" no tiene stock disponible.`, 'Sin stock');
       return false;
     }
 
     const actual = this.carrito();
-    const index = actual.findIndex(p => p.id === producto.id);
+    const tallaId = talla?.id ?? null;
+    const index = actual.findIndex(p => this.mismaLinea(p, producto.id, tallaId));
     let nuevaCant = 1;
 
     if (index >= 0) {
-      if (actual[index].cantidadVenta >= producto.stockActual) {
-        this.toast.warning(`No puedes agregar más de ${producto.stockActual} unidades de "${producto.nombre}".`, 'Límite de stock');
+      if (actual[index].cantidadVenta >= stock) {
+        this.toast.warning(`No puedes agregar más de ${stock} unidades de "${etiqueta}".`, 'Límite de stock');
         return false;
       }
       actual[index].cantidadVenta += 1;
       nuevaCant = actual[index].cantidadVenta;
       this.carrito.set([...actual]);
     } else {
-      this.carrito.set([...actual, { ...producto, cantidadVenta: 1, precioUnitario: producto.precioVenta, editandoPrecio: false }]);
+      this.carrito.set([...actual, {
+        ...producto,
+        stockActual: stock,
+        tallaId: talla?.id,
+        talla: talla?.talla ?? producto.talla,
+        cantidadVenta: 1,
+        precioUnitario: producto.precioVenta,
+        editandoPrecio: false
+      }]);
     }
 
-    if (nuevaCant >= producto.stockActual) {
-      this.toast.warning(`Último en stock: ${producto.nombre} (${producto.stockActual} und.)`, 'Última unidad');
+    if (nuevaCant >= stock) {
+      this.toast.warning(`Último en stock: ${etiqueta} (${stock} und.)`, 'Última unidad');
     } else {
-      this.toast.success(`Agregado: ${producto.nombre}`, 'Añadido al carrito', 2000);
+      this.toast.success(`Agregado: ${etiqueta}`, 'Añadido al carrito', 2000);
     }
     return true;
   }
 
   modificarCantidad(item: ItemCarrito, cambio: number) {
     const actual = this.carrito();
-    const index = actual.findIndex(p => p.id === item.id);
+    const index = actual.findIndex(p => this.mismaLinea(p, item.id, item.tallaId ?? null));
     if (index >= 0) {
       const nuevaCant = actual[index].cantidadVenta + cambio;
 
@@ -1125,12 +1200,12 @@ export class Ventas implements OnInit {
 
   eliminarItem(item: ItemCarrito) {
     const actual = this.carrito();
-    const index = actual.findIndex(p => p.id === item.id);
+    const index = actual.findIndex(p => this.mismaLinea(p, item.id, item.tallaId ?? null));
     if (index < 0) return;
 
     const copia = { ...actual[index], editandoPrecio: false };
     this.ultimoEliminado.set({ item: copia, index });
-    this.carrito.set(actual.filter(p => p.id !== item.id));
+    this.carrito.set(actual.filter(p => !this.mismaLinea(p, item.id, item.tallaId ?? null)));
     this.toast.info(`"${item.nombre}" se quitó del carrito.`, 'Producto eliminado');
     this.programarDescarteUndo();
   }
@@ -1252,6 +1327,7 @@ export class Ventas implements OnInit {
       descuento: 0,
       detalles: this.carrito().map(item => ({
         productoId: item.id!,
+        tallaId: item.tallaId,
         cantidad: item.cantidadVenta,
         precioUnitario: item.precioUnitario
       }))
@@ -1339,6 +1415,8 @@ export class Ventas implements OnInit {
       id: d.productoId,
       nombre: d.productoNombre,
       referencia: d.productoReferencia,
+      tallaId: d.tallaId,
+      talla: d.talla,
       precioVenta: d.precioUnitario,
       precioUnitario: d.precioUnitario,
       cantidadVenta: d.cantidad,

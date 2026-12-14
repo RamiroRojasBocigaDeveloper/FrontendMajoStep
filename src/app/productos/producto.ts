@@ -3,6 +3,14 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
+export interface TallaProducto {
+  id?: number;
+  talla: string;
+  stockActual: number;
+  stockMinimo?: number;
+  activo?: boolean;
+}
+
 export interface Producto {
   id?: number;
   nombre: string;
@@ -17,6 +25,7 @@ export interface Producto {
   categoria?: { id: number; nombre: string };
   imagenUrl?: string;
   talla?: string;
+  tallas?: TallaProducto[];
   descripcion?: string;
 }
 

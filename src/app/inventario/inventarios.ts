@@ -106,9 +106,14 @@ import { AuthService } from '../auth/auth';
           </ng-container>
 
           <ng-container matColumnDef="talla">
-            <th mat-header-cell *matHeaderCellDef class="text-center"> Talla </th>
+            <th mat-header-cell *matHeaderCellDef class="text-center"> Tallas </th>
             <td mat-cell *matCellDef="let p" class="text-center"> 
-              <span class="talla-badge">{{p.talla || 'N/A'}}</span>
+              <span class="talla-badge" *ngIf="p.tallas?.length">
+                <ng-container *ngFor="let t of p.tallas; let last = last">
+                  <ng-container *ngIf="t.activo !== false">{{ t.talla }}<small *ngIf="t.stockActual"> ({{ t.stockActual }})</small>{{ last ? '' : ' · ' }}</ng-container>
+                </ng-container>
+              </span>
+              <span class="talla-badge" *ngIf="!p.tallas?.length">{{p.talla || 'N/A'}}</span>
             </td>
           </ng-container>
 

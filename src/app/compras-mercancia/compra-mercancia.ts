@@ -9,6 +9,8 @@ export interface DetalleCompra {
   productoId: number;
   productoNombre?: string;
   referencia?: string;
+  tallaId?: number;
+  talla?: string;
   cantidad: number;
   costoUnitario: number;
   subtotal?: number;
@@ -29,6 +31,7 @@ export interface CompraMercancia {
 
 export interface DetalleCompraRequest {
   productoId: number;
+  tallaId: number;
   cantidad: number;
   costoUnitario: number;
   precioVenta?: number;

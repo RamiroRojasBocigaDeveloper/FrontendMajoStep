@@ -1,6 +1,6 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, FormArray, Validators } from '@angular/forms';
 import { MatDialogRef, MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -92,29 +92,39 @@ import { MatIconModule } from '@angular/material/icon';
 
           <div class="row">
             <mat-form-field appearance="outline">
-              <mat-label>Stock Inicial</mat-label>
-              <input matInput type="number" formControlName="stockActual">
-              <mat-hint *ngIf="cargaCerrada">El stock se gestiona desde Compras</mat-hint>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline">
               <mat-label>Stock Mínimo</mat-label>
               <input matInput type="number" formControlName="stockMinimo">
             </mat-form-field>
           </div>
 
-          <div class="row">
-            <mat-form-field appearance="outline">
-              <mat-label>Talla / Medida</mat-label>
-              <input matInput formControlName="talla" placeholder="Ej: 36-39 o 38">
-              <mat-icon matSuffix>straighten</mat-icon>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline">
-              <mat-label>Descripción Corta</mat-label>
-              <textarea matInput formControlName="descripcion" placeholder="Detalles del material, estilo, etc." rows="2"></textarea>
-            </mat-form-field>
+          <div class="tallas-section" formArrayName="tallas">
+            <div class="tallas-head">
+              <span class="tallas-label">Tallas y stock por talla</span>
+              <button mat-stroked-button type="button" color="primary" (click)="agregarTalla()">
+                <mat-icon>add</mat-icon> Agregar talla
+              </button>
+            </div>
+            <div class="talla-row" *ngFor="let t of tallas.controls; let i = index" [formGroupName]="i">
+              <input type="hidden" formControlName="id">
+              <mat-form-field appearance="outline" class="talla-input">
+                <mat-label>Talla</mat-label>
+                <input matInput formControlName="talla" placeholder="Ej: 38">
+              </mat-form-field>
+              <mat-form-field appearance="outline" class="stock-input">
+                <mat-label>Stock</mat-label>
+                <input matInput type="number" min="0" formControlName="stockActual" [readOnly]="cargaCerrada">
+              </mat-form-field>
+              <button mat-icon-button color="warn" type="button" (click)="quitarTalla(i)" [disabled]="tallas.length <= 1">
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            </div>
+            <p class="tallas-hint" *ngIf="cargaCerrada">El stock por talla se gestiona desde el módulo Compras.</p>
           </div>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Descripción Corta</mat-label>
+            <textarea matInput formControlName="descripcion" placeholder="Detalles del material, estilo, etc." rows="2"></textarea>
+          </mat-form-field>
 
           <mat-slide-toggle formControlName="activo">Producto Activo</mat-slide-toggle>
         </div>
@@ -136,6 +146,12 @@ import { MatIconModule } from '@angular/material/icon';
     .uploading-text { display: flex; align-items: center; gap: 8px; color: var(--primary-pink); font-weight: 500; font-size: 14px; margin-top: 4px; }
     .spinner { animation: spin 1s linear infinite; }
     @keyframes spin { 100% { transform: rotate(360deg); } }
+    .tallas-section { background: rgba(216, 27, 96, 0.03); border: 1px dashed var(--primary-pink); border-radius: 16px; padding: 12px; margin-bottom: 8px; }
+    .tallas-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .tallas-label { font-weight: 700; color: var(--primary-pink); font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .talla-row { display: grid; grid-template-columns: 1fr 110px 40px; gap: 8px; align-items: center; }
+    .talla-input, .stock-input { width: 100%; }
+    .tallas-hint { margin: 0 0 4px 4px; font-size: 12px; color: #999; }
   `]
 })
 export class ProductoDialog implements OnInit {
@@ -162,13 +178,58 @@ export class ProductoDialog implements OnInit {
     categoriaId: [this.producto?.categoriaId || this.producto?.categoria?.id || '', Validators.required],
     precioCompra: [this.producto?.precioCompra || 0, [Validators.required, Validators.min(0)]],
     precioVenta: [this.producto?.precioVenta || 0, [Validators.required, Validators.min(0)]],
-    stockActual: [{ value: this.producto?.stockActual || 0, disabled: this.cargaCerrada }, [Validators.required, Validators.min(0)]],
+    stockActual: [{ value: this.producto?.stockActual || 0, disabled: this.cargaCerrada }, [Validators.min(0)]],
     stockMinimo: [this.producto?.stockMinimo || 1, [Validators.required, Validators.min(0)]],
     activo: [this.producto?.activo ?? true],
     imagenUrl: [this.producto?.imagenUrl || ''],
     talla: [this.producto?.talla || ''],
+    tallas: this.fb.array(this.construirTallas()),
     descripcion: [this.producto?.descripcion || '']
   });
+
+  get tallas(): FormArray {
+    return this.form.get('tallas') as FormArray;
+  }
+
+  private construirTallas(): FormGroup[] {
+    const existentes = this.producto?.tallas;
+    if (existentes && existentes.length > 0) {
+      return existentes.map(t => this.fb.group({
+        id: [t.id ?? null],
+        talla: [t.talla, Validators.required],
+        stockActual: [{ value: t.stockActual ?? 0, disabled: this.cargaCerrada }, [Validators.min(0)]]
+      }));
+    }
+    // Compatibilidad: si el producto viejo solo tiene el string "36,37,38", se parte.
+    const legacy = this.producto?.talla;
+    if (legacy) {
+      const tallas = Array.from(new Set(legacy.split(',').map(x => x.trim()).filter(Boolean)));
+      return tallas.map(t => this.fb.group({
+        id: [null],
+        talla: [t, Validators.required],
+        stockActual: [{ value: 0, disabled: this.cargaCerrada }, [Validators.min(0)]]
+      }));
+    }
+    return [this.crearGrupoTalla('')];
+  }
+
+  private crearGrupoTalla(talla: string): FormGroup {
+    return this.fb.group({
+      id: [null],
+      talla: [talla, Validators.required],
+      stockActual: [{ value: 0, disabled: this.cargaCerrada }, [Validators.min(0)]]
+    });
+  }
+
+  agregarTalla() {
+    this.tallas.push(this.crearGrupoTalla(''));
+  }
+
+  quitarTalla(index: number) {
+    if (this.tallas.length > 1) {
+      this.tallas.removeAt(index);
+    }
+  }
 
   ngOnInit() {
     this.categoriaService.obtenerTodas().subscribe((res: Categoria[]) => this.categorias = res);
