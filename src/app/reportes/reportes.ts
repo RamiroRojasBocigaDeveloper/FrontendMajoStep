@@ -218,10 +218,6 @@ interface MetodoPagoCard {
                   <span class="val-neg">{{ (d.gastosEfectivo || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
                 </div>
                 <div class="flujo-item">
-                  <span>- Nómina</span>
-                  <span class="val-neg">{{ (d.totalSueldos || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
-                </div>
-                <div class="flujo-item">
                   <span>- Compras en efectivo</span>
                   <span class="val-neg">{{ (d.comprasEfectivo || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
                 </div>
