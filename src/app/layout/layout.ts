@@ -136,6 +136,10 @@ export class ConfirmLogoutDialog {
             <mat-icon matListItemIcon>shopping_basket</mat-icon>
             <span matListItemTitle>Compras</span>
           </a>
+          <a mat-list-item routerLink="/nomina" routerLinkActive="active-link" *ngIf="isAdmin()" (click)="cerrarMenuSiEsCelular(drawer)">
+            <mat-icon matListItemIcon>account_balance_wallet</mat-icon>
+            <span matListItemTitle>Nómina</span>
+          </a>
           <a mat-list-item routerLink="/reportes" routerLinkActive="active-link" *ngIf="isAdmin() || isJefe()" (click)="cerrarMenuSiEsCelular(drawer)">
             <mat-icon matListItemIcon>assessment</mat-icon>
             <span matListItemTitle>Reportes</span>

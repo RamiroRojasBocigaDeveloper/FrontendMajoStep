@@ -30,6 +30,11 @@ export const routes: Routes = [
         loadComponent: () => import('./gastos/gastos').then(m => m.Gastos)
       },
       {
+        path: 'nomina',
+        loadComponent: () => import('./nomina/nomina-page').then(m => m.NominaPage),
+        data: { expectedRoles: ['ADMINISTRADOR'] }
+      },
+      {
         path: 'compras-mercancia',
         loadComponent: () => import('./compras-mercancia/compras-mercancia').then(m => m.ComprasMercancia),
         data: { expectedRoles: ['ADMINISTRADOR'] }
