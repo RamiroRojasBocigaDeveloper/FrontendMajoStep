@@ -44,6 +44,11 @@ export interface LiquidacionNominaRequest {
   turnoIds: number[];
 }
 
+export interface EditarPagoNominaRequest {
+  fechaPago: string;
+  observacion?: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -84,6 +89,10 @@ export class NominaService {
 
   liquidar(request: LiquidacionNominaRequest): Observable<SueldoPagado> {
     return this.http.post<SueldoPagado>(`${this.pagosUrl}/liquidar`, request);
+  }
+
+  actualizarPago(id: number, request: EditarPagoNominaRequest): Observable<SueldoPagado> {
+    return this.http.put<SueldoPagado>(`${this.pagosUrl}/${id}`, request);
   }
 
   eliminarPago(id: number): Observable<void> {

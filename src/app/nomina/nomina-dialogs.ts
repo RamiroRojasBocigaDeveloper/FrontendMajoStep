@@ -7,7 +7,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { TurnoTrabajado } from './nomina';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { SueldoPagado, TurnoTrabajado } from './nomina';
 
 export interface UsuarioOpcion {
   id: number;
@@ -27,7 +28,8 @@ export interface UsuarioOpcion {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
-    MatIconModule
+    MatIconModule,
+    MatCheckboxModule
   ],
   template: `
     <h2 mat-dialog-title>{{ data.turno ? 'Editar día trabajado' : 'Registrar día trabajado' }}</h2>
@@ -55,6 +57,16 @@ export interface UsuarioOpcion {
           <mat-label>Observación (opcional)</mat-label>
           <textarea matInput rows="2" [(ngModel)]="observacion" maxlength="255"></textarea>
         </mat-form-field>
+
+        <ng-container *ngIf="!data.turno">
+          <mat-checkbox [(ngModel)]="liquidarAhora">
+            Liquidar este día al registrarlo (ya se pagó)
+          </mat-checkbox>
+          <mat-form-field appearance="outline" *ngIf="liquidarAhora">
+            <mat-label>Fecha de pago</mat-label>
+            <input matInput type="date" [(ngModel)]="fechaPago">
+          </mat-form-field>
+        </ng-container>
       </div>
     </mat-dialog-content>
     <mat-dialog-actions class="acciones">
@@ -78,6 +90,8 @@ export class TurnoDialogComponent implements OnInit {
   fecha = '';
   monto: number | null = null;
   observacion = '';
+  liquidarAhora = false;
+  fechaPago = '';
 
   ngOnInit(): void {
     if (this.data.turno) {
@@ -87,6 +101,7 @@ export class TurnoDialogComponent implements OnInit {
       this.observacion = this.data.turno.observacion || '';
     } else {
       this.fecha = this.hoy();
+      this.fechaPago = this.fecha;
     }
   }
 
@@ -105,7 +120,8 @@ export class TurnoDialogComponent implements OnInit {
   }
 
   esValido(): boolean {
-    return this.usuarioId != null && !!this.fecha && this.monto != null && this.monto > 0;
+    const pagoOk = !this.liquidarAhora || !!this.fechaPago;
+    return this.usuarioId != null && !!this.fecha && this.monto != null && this.monto > 0 && pagoOk;
   }
 
   onGuardar(): void {
@@ -114,7 +130,9 @@ export class TurnoDialogComponent implements OnInit {
       usuarioId: this.usuarioId,
       fecha: this.fecha,
       monto: Number(this.monto),
-      observacion: this.observacion?.trim() || undefined
+      observacion: this.observacion?.trim() || undefined,
+      liquidarAhora: this.liquidarAhora,
+      fechaPago: this.liquidarAhora ? this.fechaPago : undefined
     });
   }
 }
@@ -189,6 +207,74 @@ export class LiquidarDialogComponent implements OnInit {
   }
 
   onConfirmar(): void {
+    if (!this.fechaPago) return;
+    this.dialogRef.close({
+      fechaPago: this.fechaPago,
+      observacion: this.observacion?.trim() || undefined
+    });
+  }
+}
+
+@Component({
+  selector: 'app-editar-pago-dialog',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatButtonModule,
+    MatIconModule
+  ],
+  template: `
+    <h2 mat-dialog-title>Editar pago</h2>
+    <mat-dialog-content>
+      <p class="resumen">
+        <strong>{{ data.pago.nombreUsuario }}</strong> — {{ data.pago.monto | currency:'COP':'symbol':'1.0-0' }}
+        ({{ data.pago.turnos?.length || 0 }} día(s))
+      </p>
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Fecha de pago</mat-label>
+        <input matInput type="date" [(ngModel)]="fechaPago">
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Observación (opcional)</mat-label>
+        <textarea matInput rows="2" [(ngModel)]="observacion" maxlength="255"></textarea>
+      </mat-form-field>
+
+      <p class="nota">El monto corresponde a la suma de los días liquidados. Si cambia algún día, anula el pago y liquídalo de nuevo.</p>
+    </mat-dialog-content>
+    <mat-dialog-actions class="acciones">
+      <button mat-button (click)="dialogRef.close()">Cancelar</button>
+      <button mat-flat-button color="primary" [disabled]="!fechaPago" (click)="onGuardar()">
+        <mat-icon>save</mat-icon> GUARDAR
+      </button>
+    </mat-dialog-actions>
+  `,
+  styles: [`
+    .resumen { margin: 0 0 12px 0; color: var(--subtle-text); }
+    .full { width: 100%; }
+    .nota { margin: 0; font-size: 0.82rem; color: var(--subtle-text); }
+    .acciones { display: flex; justify-content: flex-end; gap: 8px; }
+    mat-dialog-content { max-height: 75vh; overflow-y: auto; }
+  `]
+})
+export class EditarPagoDialogComponent implements OnInit {
+  dialogRef = inject(MatDialogRef<EditarPagoDialogComponent>);
+  data = inject(MAT_DIALOG_DATA) as { pago: SueldoPagado };
+
+  fechaPago = '';
+  observacion = '';
+
+  ngOnInit(): void {
+    this.fechaPago = this.data.pago.fechaPago;
+    this.observacion = this.data.pago.observacion || '';
+  }
+
+  onGuardar(): void {
     if (!this.fechaPago) return;
     this.dialogRef.close({
       fechaPago: this.fechaPago,
