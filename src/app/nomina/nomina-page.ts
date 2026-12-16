@@ -11,7 +11,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NominaService, SueldoPagado, TurnoTrabajado } from './nomina';
 import { UsuarioService } from '../usuarios/usuario';
-import { LiquidarDialogComponent, TurnoDialogComponent, UsuarioOpcion } from './nomina-dialogs';
+import { EditarPagoDialogComponent, LiquidarDialogComponent, TurnoDialogComponent, UsuarioOpcion } from './nomina-dialogs';
 import { SuccessDialog } from '../shared/success-dialog';
 import { ToastService } from '../shared/toast.service';
 
@@ -138,6 +138,9 @@ import { ToastService } from '../shared/toast.service';
               <td>{{ p.observacion || '-' }}</td>
               <td>{{ p.createdByNombre || '-' }}</td>
               <td class="col-acciones">
+                <button mat-icon-button (click)="editarPago(p)" matTooltip="Editar pago">
+                  <mat-icon>edit</mat-icon>
+                </button>
                 <button mat-icon-button color="warn" (click)="eliminarPago(p)" matTooltip="Anular pago">
                   <mat-icon>delete_outline</mat-icon>
                 </button>
@@ -285,10 +288,33 @@ export class NominaPage implements OnInit {
     });
     ref.afterClosed().subscribe(result => {
       if (!result) return;
-      this.nominaService.registrarTurno(result).subscribe({
-        next: () => {
-          this.toast.success('Día trabajado registrado.', 'Nómina');
-          this.cargarPendientes();
+      const { liquidarAhora, fechaPago, ...turnoRequest } = result;
+      this.nominaService.registrarTurno(turnoRequest).subscribe({
+        next: (creado) => {
+          if (liquidarAhora) {
+            this.nominaService.liquidar({
+              usuarioId: creado.usuarioId,
+              fechaPago,
+              observacion: turnoRequest.observacion,
+              turnoIds: [creado.id]
+            }).subscribe({
+              next: () => {
+                this.toast.success('Día trabajado registrado y liquidado.', 'Nómina');
+                this.cargarPendientes();
+                this.cargarPagos();
+              },
+              error: (err) => {
+                this.toast.error(
+                  this.extraerError(err, 'Se registró el día, pero no se pudo liquidar. Quedó pendiente por pagar.'),
+                  'Nómina'
+                );
+                this.cargarPendientes();
+              }
+            });
+          } else {
+            this.toast.success('Día trabajado registrado.', 'Nómina');
+            this.cargarPendientes();
+          }
         },
         error: (err) => this.toast.error(this.extraerError(err, 'No se pudo registrar el día.'), 'Error')
       });
@@ -302,7 +328,8 @@ export class NominaPage implements OnInit {
     });
     ref.afterClosed().subscribe(result => {
       if (!result) return;
-      this.nominaService.actualizarTurno(turno.id, result).subscribe({
+      const { liquidarAhora, fechaPago, ...turnoRequest } = result;
+      this.nominaService.actualizarTurno(turno.id, turnoRequest).subscribe({
         next: () => {
           this.toast.success('Día trabajado actualizado.', 'Nómina');
           this.cargarPendientes();
@@ -379,6 +406,23 @@ export class NominaPage implements OnInit {
           this.cargarPagos();
         },
         error: (err) => this.toast.error(this.extraerError(err, 'No se pudo liquidar.'), 'Error')
+      });
+    });
+  }
+
+  editarPago(pago: SueldoPagado): void {
+    const ref = this.dialog.open(EditarPagoDialogComponent, {
+      width: '440px',
+      data: { pago }
+    });
+    ref.afterClosed().subscribe(result => {
+      if (!result) return;
+      this.nominaService.actualizarPago(pago.id, result).subscribe({
+        next: () => {
+          this.toast.success('Pago actualizado.', 'Nómina');
+          this.cargarPagos();
+        },
+        error: (err) => this.toast.error(this.extraerError(err, 'No se pudo actualizar el pago.'), 'Error')
       });
     });
   }
