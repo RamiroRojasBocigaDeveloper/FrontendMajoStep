@@ -129,6 +129,7 @@ interface MetodoPagoCard {
             <div class="kpi-info">
               <span class="kpi-label">Ventas totales</span>
               <span class="kpi-value">{{ d.totalVentas | currency:'COP':'symbol':'1.0-0' }}</span>
+              <span class="kpi-sub">{{ d.cantidadVentas || 0 }} venta(s)</span>
             </div>
           </div>
           <div class="kpi-card accent-red">
@@ -158,11 +159,11 @@ interface MetodoPagoCard {
         <!-- ==================== KPIs SECUNDARIOS ==================== -->
         <div class="kpi-row">
           <div class="kpi-card accent-blue">
-            <div class="kpi-icon"><mat-icon>receipt</mat-icon></div>
+            <div class="kpi-icon"><mat-icon>assignment_ind</mat-icon></div>
             <div class="kpi-info">
-              <span class="kpi-label">Ticket promedio</span>
-              <span class="kpi-value">{{ (d.ticketPromedio || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
-              <span class="kpi-sub">{{ d.cantidadVentas || 0 }} venta(s)</span>
+              <span class="kpi-label">Total nómina</span>
+              <span class="kpi-value">{{ (d.totalSueldos || 0) | currency:'COP':'symbol':'1.0-0' }}</span>
+              <span class="kpi-sub">Sueldos liquidados en el período</span>
             </div>
           </div>
           <div class="kpi-card accent-amber">
