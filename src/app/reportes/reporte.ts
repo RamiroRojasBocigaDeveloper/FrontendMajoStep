@@ -22,7 +22,6 @@ export interface DashboardResponse {
   gananciaProductos: number;
   costoMercancia: number;
   cantidadVentas: number;
-  ticketPromedio: number;
   margenPorcentaje: number;
   ventasPorMetodoPago: { [key: string]: number };
   ventasPorVendedor: { [key: string]: number };
