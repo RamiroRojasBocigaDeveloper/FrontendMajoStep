@@ -140,6 +140,7 @@ export class TallaSelectDialog {
 })
 export class VentaHistorialDialog implements OnInit {
   private ventaService = inject(VentaService);
+  private toast = inject(ToastService);
   dialogRef = inject(MatDialogRef<VentaHistorialDialog>);
   
   fechaInicio = new FormControl(new Date());
@@ -165,7 +166,11 @@ export class VentaHistorialDialog implements OnInit {
         this.ventas.set(res);
         this.loading = false;
       },
-      error: () => this.loading = false
+      error: (err) => {
+        this.loading = false;
+        this.ventas.set([]);
+        this.toast.error('No se pudo cargar el historial: ' + (err.error?.message || 'Error del servidor'), 'Error');
+      }
     });
   }
 
@@ -461,7 +466,7 @@ export class VentaHistorialDialog implements OnInit {
                   <input matInput [matDatepicker]="pickerVenta" [formControl]="fechaHistorica">
                   <mat-datepicker-toggle matIconSuffix [for]="pickerVenta"></mat-datepicker-toggle>
                   <mat-datepicker #pickerVenta panelClass="pink-datepicker"></mat-datepicker>
-                  <mat-hint>Dejar vacío para registrar con fecha actual</mat-hint>
+                  <mat-hint>{{ editMode() ? 'Dejar vacío para mantener la fecha actual' : 'Dejar vacío para registrar con fecha actual' }}</mat-hint>
                 </mat-form-field>
 
                 <h3 class="payment-title">Asignar a Vendedor</h3>
@@ -888,6 +893,7 @@ export class Ventas implements OnInit {
   editMode = signal(false);
   facturaEnEdicion = signal('');
   ventaIdEnEdicion = signal<number | null>(null);
+  descuentoActual = 0;
   displayedColumns: string[] = ['producto', 'precio', 'cantidad', 'subtotal', 'acciones'];
 
   private productoService = inject(ProductoService);
@@ -1312,7 +1318,7 @@ export class Ventas implements OnInit {
       return;
     }
 
-    if (this.isAdmin() && !sesion && !this.vendedorSeleccionado.value) {
+    if (!this.editMode() && this.isAdmin() && !sesion && !this.vendedorSeleccionado.value) {
       this.toast.warning('Debes seleccionar un vendedor o abrir tu propia caja.', 'Acción requerida');
       return;
     }
@@ -1381,7 +1387,7 @@ export class Ventas implements OnInit {
 
     const request: any = {
       metodoPagoId: this.metodoPagoSeleccionado,
-      descuento: 0,
+      descuento: this.editMode() ? this.descuentoActual : 0,
       detalles: this.carrito().map(item => ({
         productoId: item.id!,
         tallaId: item.tallaId,
@@ -1440,6 +1446,7 @@ export class Ventas implements OnInit {
         this.loading = false;
         this.editMode.set(false);
         this.ventaIdEnEdicion.set(null);
+        this.descuentoActual = 0;
         this.ultimoEliminado.set(null);
       },
       error: (err: any) => {
@@ -1466,21 +1473,42 @@ export class Ventas implements OnInit {
     this.ventaIdEnEdicion.set(venta.id);
     this.facturaEnEdicion.set(venta.numeroFactura);
     this.metodoPagoSeleccionado = venta.metodoPagoId;
-    this.vendedorSeleccionado.setValue(venta.usuarioId || null);
+    this.vendedorSeleccionado.setValue(venta.usuarioId ?? null);
+    this.descuentoActual = venta.descuento || 0;
+    this.fechaHistorica.setValue(null);
 
-    const items: ItemCarrito[] = venta.detalles.map((d: any) => ({
-      id: d.productoId,
-      nombre: d.productoNombre,
-      referencia: d.productoReferencia,
-      tallaId: d.tallaId,
-      talla: d.talla,
-      precioVenta: d.precioUnitario,
-      precioUnitario: d.precioUnitario,
-      cantidadVenta: d.cantidad,
-      stockActual: 999, // Para permitir editar sin bloqueo de stock inmediato
-      imagenUrl: '',
-      editandoPrecio: false
-    }));
+    const items: ItemCarrito[] = venta.detalles.map((d: any) => {
+      const producto = this.todosLosProductos().find(p => p.id === d.productoId);
+      // Al editar, el backend devuelve primero el stock de esta venta; se suma para permitir mantener/ajustar cantidades.
+      const tallasEdit = producto?.tallas?.map(t => ({
+        ...t,
+        stockActual: (Number(t.stockActual) || 0) + (t.id === d.tallaId ? d.cantidad : 0)
+      }));
+      const talla = tallasEdit?.find(t => t.id === d.tallaId);
+      const stockBase = talla
+        ? Number(talla.stockActual) || 0
+        : (Number(producto?.stockActual) || 0) + d.cantidad;
+
+      return {
+        id: d.productoId,
+        nombre: d.productoNombre || producto?.nombre || '',
+        referencia: d.productoReferencia || producto?.referencia || '',
+        precioCompra: producto?.precioCompra || 0,
+        precioVenta: d.precioUnitario,
+        stockActual: stockBase,
+        stockMinimo: producto?.stockMinimo || 0,
+        activo: producto?.activo !== false,
+        categoriaId: producto?.categoriaId,
+        categoriaNombre: d.categoriaNombre || producto?.categoriaNombre,
+        tallaId: d.tallaId,
+        talla: d.talla ?? talla?.talla,
+        tallas: tallasEdit,
+        precioUnitario: d.precioUnitario,
+        cantidadVenta: d.cantidad,
+        imagenUrl: producto?.imagenUrl || '',
+        editandoPrecio: false
+      };
+    });
 
     this.carrito.set(items);
     this.toast.info(`Editando factura ${venta.numeroFactura}`, 'Modo edición');
@@ -1494,6 +1522,8 @@ export class Ventas implements OnInit {
     this.efectivoRecibido = null;
     this.metodoPagoSeleccionado = this.metodosPago[0]?.id || 1;
     this.vendedorSeleccionado.setValue(null);
+    this.descuentoActual = 0;
+    this.fechaHistorica.setValue(null);
   }
 
   abrirCajaDirecto() {
