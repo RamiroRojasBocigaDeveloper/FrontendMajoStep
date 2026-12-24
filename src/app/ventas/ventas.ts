@@ -81,14 +81,14 @@ export class TallaSelectDialog {
           <mat-label>Desde</mat-label>
           <input matInput [matDatepicker]="picker1" [formControl]="fechaInicio">
           <mat-datepicker-toggle matSuffix [for]="picker1"></mat-datepicker-toggle>
-          <mat-datepicker #picker1></mat-datepicker>
+          <mat-datepicker #picker1 panelClass="pink-datepicker"></mat-datepicker>
         </mat-form-field>
 
         <mat-form-field appearance="outline">
           <mat-label>Hasta</mat-label>
           <input matInput [matDatepicker]="picker2" [formControl]="fechaFin">
           <mat-datepicker-toggle matSuffix [for]="picker2"></mat-datepicker-toggle>
-          <mat-datepicker #picker2></mat-datepicker>
+          <mat-datepicker #picker2 panelClass="pink-datepicker"></mat-datepicker>
         </mat-form-field>
 
         <button mat-flat-button color="primary" (click)="buscar()" [disabled]="loading">
@@ -105,7 +105,10 @@ export class TallaSelectDialog {
 
           <ng-container matColumnDef="fecha">
             <th mat-header-cell *matHeaderCellDef> Fecha </th>
-            <td mat-cell *matCellDef="let v"> {{v.createdAt | date:'short'}} </td>
+            <td mat-cell *matCellDef="let v">
+              {{ (v.fechaRegistroManual || v.createdAt) | date:'short' }}
+              <small class="fecha-original" *ngIf="v.fechaRegistroManual">Registrada: {{ v.createdAt | date:'short' }}</small>
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="total">
@@ -135,6 +138,7 @@ export class TallaSelectDialog {
     .filters { display: flex; gap: 10px; align-items: baseline; margin-bottom: 20px; }
     .table-container { flex: 1; overflow-y: auto; min-height: 300px; }
     .empty { text-align: center; padding: 40px; color: #999; }
+    .fecha-original { display: block; font-size: 11px; color: #999; }
     ::ng-deep .mat-mdc-dialog-content { max-height: none !important; }
   `]
 })
@@ -658,10 +662,15 @@ export class VentaHistorialDialog implements OnInit {
     ::ng-deep .mat-datepicker-toggle-default-icon { color: var(--primary-pink) !important; }
 
     ::ng-deep .pink-datepicker { background: #ffffff !important; border-radius: 12px; overflow: hidden; box-shadow: 0 5px 20px rgba(0,0,0,0.2) !important; }
+    ::ng-deep .pink-datepicker .mat-datepicker-content,
+    ::ng-deep .pink-datepicker .mat-calendar,
+    ::ng-deep .pink-datepicker .mat-mdc-calendar { background: #ffffff !important; color: #333333 !important; }
     ::ng-deep .pink-datepicker .mat-calendar-body-cell-content { color: #333333 !important; font-weight: 500; }
     ::ng-deep .pink-datepicker .mat-calendar-table-header { color: #C2185B !important; font-weight: bold; }
     ::ng-deep .pink-datepicker .mat-calendar-body-selected { background-color: #e91e63 !important; color: white !important; font-weight: bold; }
     ::ng-deep .pink-datepicker .mat-calendar-body-today:not(.mat-calendar-body-selected) { border-color: #e91e63 !important; }
+    ::ng-deep .pink-datepicker .mat-calendar-body-disabled > .mat-calendar-body-cell-content:not(.mat-calendar-body-selected) { color: rgba(0,0,0,0.38) !important; }
+    ::ng-deep .pink-datepicker .mat-calendar-body-cell:not(.mat-calendar-body-disabled):hover > .mat-calendar-body-cell-content:not(.mat-calendar-body-selected) { background: rgba(233,30,99,0.12) !important; }
     ::ng-deep .pink-datepicker .mat-calendar-header { color: #C2185B !important; }
     ::ng-deep .pink-datepicker .mat-calendar-period-button span, 
     ::ng-deep .pink-datepicker .mat-calendar-period-button { color: #C2185B !important; font-weight: 800; }
