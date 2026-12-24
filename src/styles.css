@@ -432,8 +432,8 @@ mat-card.total-card,
 }
 
 .mat-datepicker-content .mat-calendar-body-label {
-  color: #C2185B !important;
-  font-weight: 700;
+  color: transparent !important;
+  font-size: 0 !important;
 }
 
 .mat-datepicker-content .mat-calendar-body-selected {
