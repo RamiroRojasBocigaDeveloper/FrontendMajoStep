@@ -124,7 +124,7 @@ import { provideNativeDateAdapter } from '@angular/material/core';
     ::ng-deep .pink-datepicker .mat-calendar-header { color: #C2185B !important; }
     ::ng-deep .pink-datepicker .mat-calendar-period-button span, 
     ::ng-deep .pink-datepicker .mat-calendar-period-button { color: #C2185B !important; font-weight: 800; }
-    ::ng-deep .pink-datepicker .mat-calendar-body-label { color: #C2185B !important; font-weight: 700; }
+    ::ng-deep .pink-datepicker .mat-calendar-body-label { color: transparent !important; font-size: 0 !important; }
     ::ng-deep .pink-datepicker .mat-calendar-controls { margin-top: 5px; }
     ::ng-deep .pink-datepicker .mat-calendar-arrow { fill: #C2185B !important; }
     ::ng-deep .pink-datepicker .mat-icon-button { color: #C2185B !important; }
